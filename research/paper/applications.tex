@@ -2,10 +2,8 @@
 \label{sec:applications}
 
 We evaluate SPIN as a component of existing protocols.
-The three applications use different parts of its interface.
-The Silent OT measurements use the BCH--IMT instantiation. The polynomial
-commitment and Flock measurements use Turbo SPIN
-(Section~\ref{sec:turbo-spin}).
+The three applications use different parts of its interface; all three
+use Turbo SPIN (Section~\ref{sec:turbo-spin}).
 We distinguish measured computation costs from
 projected costs and conditional security calculations.
 
@@ -13,25 +11,30 @@ projected costs and conditional security calculations.
 \label{sec:spin-pcg}
 
 PCGs use the transposed encoder to compress pseudorandom tree outputs
-into correlation blocks. At rate $1/2$, the standalone BCH--IMT encoder maps
-$2^{21}$ input blocks to $2^{20}$ output blocks of $128$ bits in about
-$9.3$\,ms after precomputation.
-At $K=2^{18}$, in-place transposed encoding takes $1.419$\,ms,
-corresponding to about $185$ million correlation blocks per second on one core.
-This is the linear-encoding stage of OT generation. It excludes tree
+into correlation blocks. At rate $1/2$ and $K=2^{18}$, the standalone
+Turbo SPIN encoder (Table~\ref{tab:turbo-performance}) maps $2^{19}$ input
+blocks to $2^{18}$ output blocks of $128$ bits in $0.442$\,ms after
+precomputation, about $593$ million correlation blocks per second on one
+core. This is the linear-encoding stage of OT generation. It excludes tree
 expansion and output hashing.
-We also integrate SPIN into libOTe's semi-honest Silent OT path
-\cite{bcg19tworound}. In regular-noise mode, the parties reuse the full
-precomputed SPIN code and expand fresh trees for each batch.
-At $K=2^{18}$, the sender takes $2.944$\,ms per batch with VAES and
-streaming (non-temporal) output stores, or $89.0$ million hashed OTs per second on one core.
+We also integrate Turbo SPIN into libOTe's semi-honest Silent OT path
+\cite{bcg19tworound}. In regular-noise mode, the parties derive the full
+Turbo setup from a shared seed and expand fresh trees for each batch.
+At the certified length $K=2^{18}$, the sender takes $1.290$\,ms per batch
+with VAES and streaming (non-temporal) output stores, or $203$ million
+hashed OTs per second on one core; at $K=2^{20}$ it takes $6.400$\,ms,
+or $164$ million.
 The timing includes tree expansion, compression, and hashing both sender
 messages. It excludes initial setup, generation of the supplied
 base correlations, and network transport; it is local sender computation.
 Stationary mode instead retains tree seeds and refreshes a precomputed
-permutation bank; it achieves $84.5$ million hashed OTs per second.
-This heuristic refresh is outside our uniform-setup distance certificates.
+permutation bank. It produces $219$ million hashed OTs per second at
+$K=2^{15}$ to $2^{17}$, faster than regular mode at those sizes, and sends
+$5{,}000$ bytes per batch at every size from $K=2^{15}$, against
+$41$--$62$\,KB for regular mode.
+This heuristic refresh is outside our distance certificates.
 Appendix~\ref{app:pcg-details} gives both modes' stage breakdowns,
+receiver times, throughput and communication across batch sizes,
 ordinary-store comparisons, and timing contracts.
 
 \subsection{Polynomial Commitments}

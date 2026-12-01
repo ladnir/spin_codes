@@ -2,181 +2,86 @@
 \label{app:implementation}
 
 This appendix supports Section~\ref{sec:implementation}.
-It gives the full implementation description, memory accounting,
-measurement protocols, and ordinary-encoding comparison.
-We evaluate the transposed BCH--IMT encoders of
-Appendix~\ref{sec:finite-certificates} on batches of $N$ input blocks, with
-$N=2K$ at rate $1/2$ and $N=4K$ at rate $1/4$.
-
-\paragraph{Shared Implementation and Optimized Kernels.}
-The configurations share the routing machinery and an IMT template.
-The transpose uses
-\[
- V_i=U_i+C^\top r_{i+1},\qquad r_i=A^\top U_i+M_i^\top r_{i+1}.
-\]
-In particular, $A^\top$ consumes the raw input $U_i$.
-The balanced expansion is evaluated by pruned SIMD zeta stages and fixed
-nibble tables. Sparse feedback compiles to unrolled XORs; each output
-block combines five state blocks for the $(128,19)$ rate-$1/2$ inner,
-or three at rate $1/4$. The small-length variant uses its own fixed maps.
-The transvection update uses XORs on selected state blocks.
-The selected BCH-256 circuit evaluates four rows together with AVX-512,
-using a generated $3758$-XOR circuit; the AVX2 fallback uses a
-$3029$-XOR circuit on two rows. The rate-$1/4$ constituent has its own generated
-transpose circuit. The online call has no allocation or type-erased
-callback dispatch; configuration and layout dispatch occur once per encoding.
-
-Packed $24$-bit routing indices and workspace-local page routing reduce
-data-movement costs. At $K=2^{20}$ the rate-$1/2$ implementation uses
-$2048$-row tiles and the rate-$1/4$ implementation uses $4096$-row tiles.
-The smaller rate-$1/2$ measurements use direct routing and four-row SIMD
-packing, avoiding the intermediate tile scatter.
-These choices were tuned on the evaluation host.
-
-\paragraph{Correctness and Certificate Binding.}
-Symbolic checks verify the generated outer matrices and transpose circuits,
-the pruned zeta schedule, and both independent inner maps.
-Runtime tests compare the complete optimized output with dense outer
-multiplication and a separately implemented scalar inner recurrence.
-The checks cover routing layouts, tile sizes, setup compaction,
-boundary inputs, buffer validation, and agreement between SIMD backends.
-Source and binary identities, exact map columns,
-and the outer construction bind each reported timing to its corresponding
-finite certificate. A timing alone does not establish distance.
-
-\paragraph{Measurement Method.}
-Measurements use one Ryzen 9 7950X thread on Linux, pinned to CPU~15, with
-GCC~15.2.0 and boost disabled. The rate-$1/2$ SPIN build uses
-\texttt{-O3 -DNDEBUG -march=x86-64-v3 -mtune=znver4},
-carry-less multiplication instructions, and AVX-512 for the BCH circuit.
-The rate-$1/4$ and external comparison builds use \texttt{-march=znver4}.
-Each reported time is the median of three independent serial process medians.
-Each process performs three warmups and $101$ timed calls. Buffers are initialized
-once per process, with no copy or reset between calls.
-Setup, allocation, correctness checks, and output hashing
-are outside the online interval. These are steady-state encoder latencies,
-not cold-cache or full-application timings. All setup is precomputed;
-no heuristic refresh is included.
-
-\paragraph{A Small-Length Variant.}
-\label{app:small-k-variant}
-At $K=2^{16}$, we keep the BCH-256 outer and routing but use
-$(t,s)=(64,12)$ with two independent transvections per inner step.
-The smaller maps reduce arithmetic cost; the extra transvection improves
-state mixing. A separate full first-moment certificate covers all
-$512$ possible active-row counts and gives a $49.328$-bit margin at
-relative distance $0.10$.
-This is an additional finite operating point outside the
-one-transvection family of Theorem~\ref{thm:finite-bch-spin}.
-The repository documentation describes its fixed maps and
-certificate\repositorycite.
-
-\begin{table}[tb]
-\centering
-\caption{Online time in milliseconds for the batched transposed encoder.
-The rate-$1/2$ row uses the small-length variant at $K=2^{16}$;
-the other cells use IMT $(t,s)=(128,19)$ with their specified maps.
-A dash means that no certificate-matched timing is reported here.}
-\label{tab:finite-bch-performance}
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Outer and rate & $K=2^{16}$ & $K=2^{18}$ & $K=2^{20}$ \\
-\midrule
-BCH-256, $1/2$ & 0.340 & 1.460 & 9.289 \\
-BCH-128, $1/4$ & -- & -- & 15.254 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-At rate $1/2$ and $K=2^{20}$, the three process medians range from
-$9.158$ to $9.321$\,ms. Precomputed setup occupies $12.13$\,MiB,
-workspace $40$\,MiB, and input/output buffers a separate $48$\,MiB.
-The rate-$1/4$ setup occupies $24.25$\,MiB and workspace $72$\,MiB;
-its process medians range from $15.204$ to $15.313$\,ms.
-Setup latency is not reported. We report no encoding timings at
-$K=2^{22}$ or $2^{24}$.
-The repository provides the encoder implementation, its documentation,
-and the measurement and certificate data for both rates\repositorycite.
+It describes the Turbo SPIN implementation, its memory, its ordinary
+(forward) encoder, and a same-host comparison with other transposed encoders.
 
 \paragraph{Turbo SPIN Implementation.}
-The Turbo SPIN transposed kernel uses the same public in-place encoder
-interface, with a separate RS-packet route and outer. Eight RS$[8,4]$
+SPIN's public encoder interface runs the transposed Turbo kernel in place
+or with a separate output. Eight RS$[8,4]$
 rows are evaluated per group; field multiplication randomizes each
 $32$-bit column. The implementation reverses the $64$-region packet route
 and the inner before applying the transposed outer. It uses the exact
 $22$-state map at every length, matching the certified construction.
-The AVX-512/VBMI/GFNI kernel is selected at runtime;
-a scalar fallback and independent adjoint checks cover the same map.
+An AVX-512 kernel using VBMI and GFNI is selected at runtime; AVX2,
+AVX2 with GFNI, NEON and portable kernels compute the same map. A scalar reference and
+independent adjoint checks cover every kernel.
 The online call allocates no memory. Table~\ref{tab:turbo-performance}
 uses precomputed setup and records; it is not an end-to-end OT or PCS time.
 The source, map identities, selected certificate records, and public API
 benchmark protocol are documented in the repository\repositorycite.
 
+\paragraph{Setup and Memory.}
+Full setup derives the route, the GL$(22)$ inner updates and the outer
+column scalars from two $64$-bit seeds. At $K=2^{16}$, $2^{18}$ and $2^{20}$
+it takes $0.87$, $3.1$ and $13.0$\,ms and occupies $1.0$, $4.1$ and
+$16.6$\,MiB. The transposed workspace occupies $2.0$, $8.1$ and
+$34$\,MiB, and the $2K$-record input with a separate $K$-record output a
+further $3$, $12$ and $48$\,MiB.
+
 \subsection{Ordinary Encoding}
 \label{sec:ordinary-encoding}
 
-The measured polynomial commitments use the BCH--IMT ordinary encoder:
-$K$ input blocks
-expand to $2K$ output blocks. We implement this direction for the same
-selected SPIN map and measure it separately. Each block again contains
-$128$ parallel binary instances. These measurements include the outer
-encoder, routing, and inner recurrence, but no commitment or opening work.
-
-The ordinary encoder reuses the same local circuits and direct or tiled routing
-strategy. It gathers the inner input and emits the output in one pass,
-retaining the raw input for the independent feedback map. A generated XOR
-circuit evaluates that map. Both directions use the same transvection
-updates and workspace-local page routing. Dense-oracle checks and the identity
-$\langle E(x),q\rangle=\langle x,E^\top(q)\rangle$ check that the
-implementation preserves the linear map.
+The polynomial commitment encodes rows in the ordinary direction: $K$ input
+records expand to $2K$ output records. SPIN implements this direction for
+the same Turbo map, with the same route tables, inner updates and outer
+scalars; adjoint tests check
+$\langle E(x),q\rangle=\langle x,E^\top(q)\rangle$ against the transposed
+kernel. Table~\ref{tab:ordinary-encoding} compares the two directions on
+$128$-bit records, with the input preserved and a separate output.
 
 \begin{table}[tb]
 \centering
-\caption{Ordinary and transposed SPIN encoding, in milliseconds, for
-$128$ parallel binary instances. Setup is fully precomputed, input is
+\caption{Ordinary and transposed Turbo SPIN encoding, in milliseconds, for
+$128$ parallel binary instances. Setup is precomputed, input is
 preserved, and output is separate; neither direction includes PCS work.}
 \label{tab:ordinary-encoding}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
 Direction & $K=2^{16}$ & $K=2^{18}$ & $K=2^{20}$ \\
 \midrule
-\input{tables/ordinary_encoding}
+Ordinary & 0.124 & 0.518 & 6.207 \\
+Transposed & 0.109 & 0.452 & 3.027 \\
+\bottomrule
 \end{tabular}
 \end{table}
 
-The experiment uses the same Ryzen host, CPU affinity, and GCC version
-as above, with boost disabled. Each direction has independent input and
-workspace buffers. Separate processes alternate direction order, each
-performing three warmups and $101$ timed calls.
-Table~\ref{tab:ordinary-encoding} reports medians of three process medians.
-Setup, allocation, and output checks are outside the interval.
-All runs execute serially.
-
-Table~\ref{tab:ordinary-encoding} shows similar cost for both directions
-($9.031$\,ms ordinary at $K=2^{20}$).
-The same experiment measures in-place transposed encoding at
-$K=2^{18}$ in $1.419$\,ms, versus $1.460$\,ms with separate output.
-Dividing $2^{18}$ output blocks by this in-place latency gives approximately
-$185$ million $128$-bit correlation blocks per second.
-The ordinary encoder uses $256$-row tiles at $K=2^{20}$ and direct routing
-at the smaller lengths. Its workspace occupies $33$\,MiB at $K=2^{20}$.
-The OT, PCS, and Flock measurements use their own integrated encoder
-builds; we do not rescale them using these encoder timings.
+Each entry is the median of three serial process medians; each process
+performs three warmups and $101$ timed calls on buffers initialized once.
+Setup and allocation are outside the interval. The runs use SPIN~0.4.4 with
+GCC~15.2.0 and Zen~4 tuning on CPU~15 of the Ryzen 9 7950X host, with boost
+disabled; the ordinary direction uses cached stores. Up to $K=2^{18}$ the two
+directions cost about the same. At $K=2^{20}$ the ordinary encoder writes a
+$32$\,MiB output that no longer fits in the cache with its input and
+workspace, and takes about twice as long. The in-place transposed call,
+used in Table~\ref{tab:transposed-comparison}, takes $0.110$, $0.444$ and
+$2.853$\,ms in the same runs. The PCS and Flock
+measurements use their own integrated builds; we do not rescale them from
+these timings.
 
 \subsection{Comparison with Other Transposed Encoders}
 \label{app:transposed-comparison-details}
 
-We compare SPIN with BAA, introduced by Kolesnikov et al.\ at CRYPTO
+We compare Turbo SPIN with BAA, introduced by Kolesnikov et al.\ at CRYPTO
 2026~\cite{KolesnikovEtAl2026BA}, and the newer chosen-block
 instantiations~\cite{cryptoeprint:2026/1903}. Chosen-block BAA revises
-BAA, including by reusing a spectrum-controlled outer constituent. Table~\ref{tab:transposed-comparison}
-includes both BAA variants. The other baselines are
-Expand--Convolute~\cite{RaghuramanRindalTanguy2023EC} and binary
+BAA, including by reusing a spectrum-controlled outer constituent.
+Table~\ref{tab:transposed-comparison} includes both BAA variants. The other
+baselines are Expand--Convolute~\cite{RaghuramanRindalTanguy2023EC} and binary
 repeat--accumulate--accumulate (RAA)~\cite{blaze25}.
 
 Every call evaluates a binary
 transposed encoder on $128$ parallel instances. No weighted extension-field
-RAA or ordinary-encoder timing is included.
+RAA timing is included.
 
 The chosen-block BAA rows use the optimized Golay $[24,12,8]$ and RM$(2,5)$ kernels
 from the chosen-block BAA implementation. Expand--Convolute uses the
@@ -186,39 +91,78 @@ one convolution pass. Its native interface modifies the input buffer and
 writes the result to a preallocated output buffer. Our binary RAA adapter
 uses two accumulator/permutation layers and a repetition transpose.
 Chosen-block BAA and RAA use four-round Feistel permutations, with cycle walking for
-non-power-of-two domains. SPIN uses its packed routing tables.
+non-power-of-two domains. Turbo SPIN uses its precomputed packet-route tables.
 The measured times include each implementation's routing costs.
 
 \paragraph{Common Timing Protocol.}
-Except for the original-BAA reference, all rows use GCC~15.2.0, with the
-per-implementation flags above, on the same Ryzen host and CPU. Each cell uses three serial processes, each with
+Except for the original-BAA reference, all rows use GCC~15.2.0, with
+release optimization and Zen~4 tuning, on the same Ryzen host and CPU~15,
+with boost disabled. Each cell uses three serial processes, each with
 three warmups and $101$ timed calls. Each process allocates and initializes
 its buffers once, then repeatedly invokes the native encoder interface.
 There is no input copy or reset between calls. Expand--Convolute operates
-on the buffer left by the previous call; the other interfaces preserve
-their input. Code setup, caller buffer allocation, and output hashing
-are outside the interval; all work inside each encoder call is timed.
+on the buffer left by the previous call, and Turbo SPIN uses its native
+in-place call, whose $K$ outputs overwrite the first half of its $2K$-record
+input; the other interfaces preserve their input. With a separate output and
+the input preserved, Turbo SPIN takes $0.109$, $0.452$ and $3.027$\,ms
+(Table~\ref{tab:ordinary-encoding}). Code setup,
+caller buffer allocation, and output hashing are outside the interval; all
+work inside each encoder call is timed. All Turbo SPIN setup is precomputed,
+with no heuristic code refresh.
 The chosen-block BAA message lengths are $2^m-64$ for $m\in\{16,18,20\}$, allowing
 both constituents to tile the same input. All other rows use $K=2^m$.
 RAA processes $3K$ or $4K$ input blocks, versus $2K$ for the rate-$1/2$ rows.
 
-The combined results appear in Table~\ref{tab:transposed-comparison} below.
-Its RAA footnote states the different
-reference length and the optional setup-testing guarantee.
+\begin{table}[tb]
+\centering
+\caption{Same-host transposed-encoder latency in milliseconds.
+Entries are medians of three process medians, with no input resets,
+except for the approximate original-BAA reference.
+The pair $(\delta,\lambda)$ gives the relative distance and margin
+in bits at the largest listed length, except for the RAA reference marked
+$*$ below; -- denotes no bound or no timing reported.
+EC uses the conservative, weaker distance and margin target.}
+\label{tab:transposed-comparison}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccrrr@{}}
+\toprule
+Encoder & Rate & $(\delta,\lambda)$ & $K\approx2^{16}$ & $K\approx2^{18}$ & $K\approx2^{20}$ \\
+\midrule
+Turbo SPIN & $1/2$ & $(0.10,58.36)$ & 0.110 & 0.444 & 2.853 \\
+Original BAA & $1/2$ & $(0.10,20)$ & -- & -- & ${\approx}32$ \\
+Chosen Golay BAA & $1/2$ & $(0.10,46.386)$ & 0.595 & 2.781 & 23.997 \\
+Chosen RM BAA & $1/2$ & $(0.10,47.093)$ & 0.866 & 3.807 & 27.660 \\
+EC $(33,25)$ & $1/2$ & $(0.05,20)$ & 3.189 & 13.128 & 181.825 \\
+Binary RAA, repetition 3 & $1/3$ & $\text{--}$ & 2.834 & 14.171 & 87.643 \\
+Binary RAA, repetition 4 & $1/4$ & $(0.19,{\approx}13)^{*}$ & 1.009 & 6.643 & 45.176 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{minipage}{\linewidth}
+\footnotesize
+$*$RAA reference bound at $K=2^{22}$, not the timed $K=2^{20}$:
+approximately $13$ bits without setup testing~\cite[Sec.~3.1]{blaze25}.
+One-time testing of low-weight messages can improve the margin to about
+$40$ bits ($41.5$ bits at this size), with near-quadratic setup work
+\cite[Fig.~2]{blaze25}. No such test is used in our benchmark.
+\end{minipage}
+\end{table}
 
-At the largest measured length, rate-$1/2$ SPIN with IMT takes $9.289$\,ms.
-The original rate-$1/2$ BAA implementation takes approximately $32$\,ms,
-giving an approximately $3.4\times$ speedup over the original BAA baseline.
-The newer chosen-block implementations improve on that baseline:
-chosen Golay and RM BAA take $2.58$ and $2.98$ times as long as SPIN,
-respectively. The conservative EC profile takes $181.825$\,ms.
+At $K=2^{20}$, Turbo SPIN takes $2.853$\,ms, versus
+$23.997$\,ms and $27.660$\,ms for chosen Golay and RM BAA, which take
+$8.4$ and $9.7$ times as long. The original rate-$1/2$ BAA implementation
+takes approximately $32$\,ms. The conservative EC profile takes
+$181.825$\,ms. At $K\approx2^{16}$ and $2^{18}$, chosen Golay BAA takes
+$5.4$ and $6.3$ times as long as Turbo SPIN.
 The repetition-$3$ permutation domain requires cycle walking; the
 repetition-$4$ domain does not. The faster repetition-$4$ timings therefore
 do not show that repetition-$4$ RAA is intrinsically faster.
 
 \paragraph{Distance Context.}
-At the largest length, rate-$1/2$ SPIN's certified margin is $50.062$ bits at
-relative distance $0.10$. The chosen-block BAA evaluation reports full
+At $K=2^{20}$, Turbo SPIN has relative distance greater than $0.10$ except
+with ideal-setup probability below $2^{-58.36}$, checked in Lean
+(Theorem~\ref{thm:turbo-spin}). The chosen-block BAA evaluation reports full
 first-moment margins of $46.386$ and $47.093$ bits for Golay and RM,
 respectively, at the same distance target and $K=2^{20}-64$.
 Original BAA's conservative $\sigma=32$ profile has relative distance
@@ -232,13 +176,11 @@ smaller timing sizes. Its relative distance is $0.19$, with an approximately
 $13$-bit margin; setup testing can improve this margin as noted in the table.
 We do not transfer this bound to $K=2^{20}$ or to repetition-$3$ RAA,
 nor extrapolate the BAA or EC margins to smaller lengths.
-
-\input{bch_benchmark_appendix}
+The table reports each construction's own distance guarantee, not a
+common application-security level.
 
 The repository documents the comparison methodology and provides the
-dependency revisions, correctness checks, actual lengths, and all $5454$
-timing samples for the six measured rows of
-Table~\ref{tab:transposed-comparison}\repositorycite. The SPIN row is the
-certificate-matched IMT series from Table~\ref{tab:finite-bch-performance},
-measured under the same host, compiler version, and timing policy.
+dependency revisions, correctness checks, actual lengths, and the timing
+samples for the measured rows of
+Table~\ref{tab:transposed-comparison}\repositorycite.
 \FloatBarrier

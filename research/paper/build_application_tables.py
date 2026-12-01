@@ -8,7 +8,6 @@ import hashlib
 import json
 from pathlib import Path
 from bolt_communication import communication_estimate
-import precomputed_results
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data" / "application_results.json"
@@ -165,18 +164,6 @@ def flock_projection(data, case, commitment):
 
 def render(data, bolt, ligerito, bolt_commit):
     tables = {}
-    # The encoding table needs retained author-side runs; leave the committed
-    # table unchanged when they are not present.
-    try:
-        optimized = precomputed_results.load()
-    except (ValueError, FileNotFoundError):
-        optimized = None
-    if optimized is not None:
-        rows = []
-        for direction, label in (("forward", "Ordinary"), ("transpose", "Transposed")):
-            values = [optimized[k, direction]['median_ms'] for k in (16, 18, 20)]
-            rows.append(label + " & " + " & ".join(f"{v:.3f}" for v in values) + r" \\")
-        tables["ordinary_encoding"] = rows
     rows = []
     for r, label in spin_pcs(data):
         rows.append(f"SPIN--Brakedown ({label}) & {r['total_ms']:.0f} & "
@@ -227,8 +214,6 @@ def render(data, bolt, ligerito, bolt_commit):
             + (f"% Turbo SPIN receipt SHA-256 {turbo_digest}\n"
                if turbo_digest and name in ("pcs_standalone", "pcs_opening", "flock_comparison")
                else "")
-            + (f"% Optimized precomputed runs SHA-256 {precomputed_results.RAW_PIN}\n"
-               if name == "ordinary_encoding" else "")
             + (f"% Bolt projection SHA-256 {bolt_digest}\n"
                if name in ("pcs_standalone", "pcs_opening", "flock_comparison") else "")
             + (f"% Bolt x86 commitment SHA-256 {bolt_commit_digest}\n"

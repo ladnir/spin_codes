@@ -8,27 +8,29 @@ and the distinction between measurements and projected costs.
 \subsection{Silent OT Integration}
 \label{app:pcg-details}
 \paragraph{Regular-Noise Batches.}
-The regular-noise integration reuses the full precomputed rate-$1/2$ BCH--IMT code,
-with $(t,s)=(128,19)$ and weight-five feedback. There is no heuristic
-permutation bank or per-batch code refresh. Each batch expands fresh trees,
-compresses their outputs, and hashes both sender messages.
+The regular-noise integration uses the rate-$1/2$ Turbo SPIN code of
+Section~\ref{sec:turbo-spin} with its full setup, derived from a seed both
+parties share. At $K=2^{18}$ and $2^{20}$ this is a length certified by
+Theorem~\ref{thm:turbo-spin}. There is no heuristic permutation bank or
+per-batch code refresh. Each batch expands fresh trees, compresses their
+outputs, and hashes both sender messages.
 Table~\ref{tab:spin-regular-current} reports sender computation
 at two batch sizes. All entries use VAES and streaming output stores.
 
 \begin{table}[!htbp]
 \centering
-\caption{Regular-noise sender computation. Initial setup,
+\caption{Regular-noise sender computation with Turbo SPIN. Initial setup,
 base-correlation generation, and network transport are excluded.}
 \label{tab:spin-regular-current}
 \begin{tabular}{@{}lrr@{}}
 \toprule
 Timed work & $K=2^{18}$ & $K=2^{20}$ \\
 \midrule
-Tree expansion (ms) & 1.033 & 4.093 \\
-SPIN compression (ms) & 1.482 & 11.351 \\
-Hash both sender messages (ms) & 0.428 & 1.728 \\
-Total (ms) & 2.944 & 17.186 \\
-Million hashed OTs/s & 89.0 & 61.0 \\
+Tree expansion (ms) & 0.498 & 2.114 \\
+SPIN compression (ms) & 0.437 & 2.866 \\
+Hash both sender messages (ms) & 0.352 & 1.421 \\
+Total (ms) & 1.290 & 6.400 \\
+Million hashed OTs/s & 203.2 & 163.8 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -44,22 +46,21 @@ base-correlation generation, transport, and output consumption are untimed.
 The measured calls include routine allocation and local message enqueueing.
 Separate paired runs check OT correctness.
 
-With ordinary cached stores, totals are $3.066$ and $17.495$\,ms.
+With ordinary cached stores, totals are $1.357$ and $6.854$\,ms.
 Including an immediate sequential scan of the streaming outputs raises
-the totals to $3.171$ and $17.971$\,ms. A stationary run matched to these
-measurements takes $3.103$\,ms at $K=2^{18}$, or $84.5$ million hashed OTs
-per second; Table~\ref{tab:spin-stationary-ot}, measured separately,
-reports $3.101$\,ms.
-The modes consume different base correlations, whose generation is excluded;
-these timings do not establish which complete protocol has lower cost.
+the totals to $1.483$ and $7.163$\,ms.
+The tree expansion uses VAES for the internal and leaf levels of the GGM
+trees, and the hash forms and hashes each pair $(r, r\oplus\Delta)$ in one
+register. These kernels do not change the outputs: fixed-seed digests agree
+with the scalar build.
 
 \paragraph{Stationary Batches.}
-The stationary integration uses the rate-$1/2$ BCH--IMT encoder at $K=2^{18}$,
-with $(t,s)=(128,19)$ and weight-five feedback.
-The parties retain a precomputed permutation bank and tree seeds between
-batches. Each batch refreshes the routing parameters and IMT masks, generates
-fresh leaves, and applies the transposed encoder. The refreshed permutations
-form a heuristic family; the uniform-setup distance certificates do not apply.
+The stationary integration uses the same Turbo SPIN parameters with a banked
+setup. The parties retain a precomputed permutation bank and tree seeds between
+batches. Each batch refreshes the code from the bank, rehashes every cached
+leaf seed under a fresh AES key, and applies the transposed encoder. The
+refreshed codes form a heuristic family; the distance certificates do not
+apply.
 
 \begin{table}[!htbp]
 \centering
@@ -71,10 +72,10 @@ Initial setup, base-correlation generation, and network transport are excluded.}
 \toprule
 Timed work & Cached stores (ms) & Streaming stores (ms) \\
 \midrule
-Fresh leaves and padding & 0.941 & 0.917 \\
-Code refresh and compression & 2.213 & 1.752 \\
-Hash both sender messages & 0.423 & 0.429 \\
-Total & 3.577 & 3.101 \\
+Fresh leaves and padding & 0.350 & 0.321 \\
+Code refresh and compression & 0.847 & 0.660 \\
+Hash both sender messages & 0.361 & 0.351 \\
+Total & 1.557 & 1.334 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -88,88 +89,102 @@ The timer covers fresh-leaf generation and sums, padding, code refresh,
 compression, and AES hashing of both sender messages.
 Routine allocation and local message enqueueing within these calls remain
 timed; transport, transcript draining, and output consumption do not.
+The fresh-leaf pass runs eight independent AES chains of $512$-bit VAES
+instructions and keeps each tree's XOR sum in registers; it computes the same
+leaves as the generic coefficient-context loop.
+At $K=2^{20}$ the streaming stationary total is $6.779$\,ms, or $154.7$
+million hashed OTs per second, with $32$\,MiB of cached leaf seeds per party.
 
-For both modes in Table~\ref{tab:spin-stationary-ot}, we report the median
+For every entry in this subsection, we report the median
 of three process medians.
-Each process measures $101$ batches after five warmups. Stage medians need not sum to
-the median total. The processes run serially on one Ryzen 9 7950X core
-at a requested $4.5$\,GHz with boost disabled. libOTe and cryptoTools use
-GCC~13.4 with VAES enabled; the SPIN library uses GCC~15.2.0 with Zen~4 tuning
-and runtime-dispatched AVX-512 BCH kernels.
+Each process measures $101$ batches after five warmups. Stage medians need
+not sum to the median total. Every process median lies within $3.5\%$ of the
+entry. The processes run serially on one Ryzen 9 7950X core
+at a requested $4.5$\,GHz with boost disabled. libOTe, cryptoTools, and
+SPIN~0.4.4 use GCC~15.2.0 with VAES and AVX-512 enabled.
 Before timing, the harness initializes both endpoints and checks their OT
 outputs. It then releases the receiver's buffers to measure the sender alone.
-Separate paired runs check agreement across successive code refreshes.
+Separate paired runs check agreement across successive batches and code
+refreshes.
 
 Streaming stores avoid filling the cache with the $8$\,MiB sender-output
-buffer. Their main benefit appears in the next batch's compression, not
-in hashing itself. Including an immediate sequential scan of all output bytes
-raises the streaming total to $3.425$\,ms, or $76.5$ million OTs per second;
-cached stores take $3.884$\,ms with the same scan.
-This scan is a memory-access control, not a downstream protocol benchmark.
-Streaming stores remain opt-in because the benefit depends on batch size
-and the consumer's access pattern.
+buffer at $K=2^{18}$. Their main benefit appears in the next batch's
+compression, not in hashing itself. Including an immediate sequential scan of
+all output bytes raises the stationary streaming total to $1.571$\,ms, or
+$166.8$ million OTs per second; cached stores take $1.739$\,ms with the same
+scan. This scan is a memory-access control, not a downstream protocol
+benchmark. Streaming stores remain opt-in because the benefit depends on batch
+size and the consumer's access pattern.
 
-\paragraph{Regular-Noise Integration at $K=2^{20}$.}
-We also report an integration measurement with a different length, noise
-configuration, and encoder implementation. It is not a matched baseline for
-Table~\ref{tab:spin-stationary-ot}, and its sender totals are not comparable
-with Table~\ref{tab:spin-regular-current}.
-We replace the linear map in libOTe's semi-honest Silent OT path with the
-rate-$1/2$ BCH--IMT encoder at $K=2^{20}$, $(t,s)=(128,19)$ and weight-five
-feedback. Table~\ref{tab:spin-ot} reports protocol computation, not an
-encoder-based projection.
+\paragraph{Batch Size and Communication.}
+Table~\ref{tab:spin-ot-sizes} compares the two modes across batch sizes.
+Stationary mode is faster than regular mode up to $K=2^{17}$. Its sender
+transmits a fixed $5{,}000$ bytes per batch from $K=2^{15}$, the leaf
+messages for its $312$ trees, while regular mode's transmission grows with
+the tree depth. Regular mode also consumes $896$ to $1792$ base OTs per batch,
+against $312$ to $336$ base VOLEs for stationary mode; the generation of
+either is excluded. In exchange, stationary mode keeps its cached leaf seeds
+($1$\,MiB per party at $K=2^{15}$) and the permutation bank between batches,
+and its refreshed codes are heuristic. Of the sizes in the table, only
+$K=2^{14}$, $2^{16}$, $2^{18}$ and $2^{20}$ are certified lengths, and only
+in regular mode.
 
 \begin{table}[!htbp]
 \centering
-\caption{Measured time per party for $2^{20}$ outputs in the Silent OT
-integration. Base OT, setup, buffer allocation and network latency are excluded.}
-\label{tab:spin-ot}
-\begin{tabular}{@{}lrr@{}}
+\caption{Sender throughput and per-batch transmission, streaming stores.
+Bytes are those the sender transmits in one batch, excluding base
+correlations.}
+\label{tab:spin-ot-sizes}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rrrrr@{}}
 \toprule
-Timed work & Sender (ms) & Receiver (ms) \\
+& \multicolumn{2}{c}{Million hashed OTs/s} & \multicolumn{2}{c}{Bytes per batch} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$K$ & Regular & Stationary & Regular & Stationary \\
 \midrule
-Expansion + SPIN & 19.531 & 20.625 \\
-Expansion + SPIN + hashing & 22.099 & 21.841 \\
+$2^{13}$ & 148.0 & 207.3 & 32{,}896 & 5{,}384 \\
+$2^{14}$ & 172.6 & 216.3 & 36{,}992 & 5{,}128 \\
+$2^{15}$ & 187.9 & 218.6 & 41{,}088 & 5{,}000 \\
+$2^{16}$ & 195.9 & 218.8 & 45{,}184 & 5{,}000 \\
+$2^{17}$ & 200.9 & 218.5 & 49{,}280 & 5{,}000 \\
+$2^{18}$ & 203.2 & 196.5 & 53{,}376 & 5{,}000 \\
+$2^{20}$ & 163.8 & 154.7 & 61{,}568 & 5{,}000 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The regular binary noise has $400$ partitions of $5242$ coordinates each;
-the remaining $352$ coordinates of the $2^{21}$-coordinate input are zero.
-The configuration subtracts those unused coordinates from the distance
-input to libOTe's noise-weight calculation. This benchmark specifies the
-implementation and its costs; it does not supply a new hardness claim for
-the resulting structured LPN instance.
+\paragraph{Sender and Receiver.}
+Table~\ref{tab:spin-ot} times both parties. The paired harness runs the
+sender and receiver alternately on the same core, using the sender's actual
+buffered transcript for the receiver, so each party runs after the other has
+evicted its working set from the cache. These totals are therefore higher
+than the sender-only totals above. The receiver's work includes expansion,
+the in-place linear map, packing its choice bits, and hashing its selected
+messages. Transcript handoff, network latency, output checks and object
+destruction are excluded. In stationary mode the paired totals are $2.085$
+and $1.923$\,ms at $K=2^{18}$, and $8.018$ and $8.663$\,ms at $K=2^{20}$.
 
-The harness installs synthetic matching base correlations, constructs the
-public SPIN setup, and allocates and touches both endpoints' buffers before
-timing. It runs the sender and receiver serially on the same core, using
-the sender's actual buffered transcript for the receiver. Each endpoint
-has its own timer and workspace. The measured calls perform expansion
-and the in-place linear map; the receiver also packs its choice bits.
-Transcript handoff, network latency, output checks and object destruction
-are excluded. Online communication is $179{,}624$ bytes, excluding base
-correlations.
-
-Without hashing, the receiver stores its choices in the low bits of its
-blocks; the correlated-OT relation holds in the remaining $127$ bits.
-With hashing, the harness checks each selected OT message against the
-corresponding sender output. All $2^{20}$ outputs pass in every trial,
-including warmups, in both modes. Independent dense-oracle encoder tests
-also pass at $K=2^{16},2^{18},2^{20}$.
-
-The runs use one Ryzen 9 7950X core, pinned to CPU~15 at a requested
-$4.5$\,GHz with boost disabled, and GCC~15.2.0 with
-\texttt{-O3 -march=znver4}. Each entry is the median of nine calls after
-one warmup. Hash-enabled totals are medians of per-call sums of protocol
-and hashing time, not sums of independently computed medians.
-The no-hash sender times range from $19.474$ to $19.911$\,ms and receiver
-times from $20.532$ to $20.754$\,ms.
+\begin{table}[!htbp]
+\centering
+\caption{Measured time per party in the paired regular-noise Silent OT
+harness, streaming sender stores. Base OT, setup, buffer allocation and
+network latency are excluded.}
+\label{tab:spin-ot}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& Sender (ms) & Receiver (ms) \\
+\midrule
+$K=2^{18}$ & 1.948 & 1.736 \\
+$K=2^{20}$ & 7.557 & 7.939 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 For context, the chosen-block BAA evaluation reports $22.810$\,ms for Golay
-and $24.278$\,ms for RM for the same $K$ and rate, using an Intel
-i9-14900HX and MSVC. Table~\ref{tab:transposed-comparison} instead uses
-our same-host measurements and does not combine cross-machine timings.
+and $24.278$\,ms for RM at $K=2^{20}$ and rate $1/2$, using an Intel
+i9-14900HX and MSVC. We do not compare these cross-machine timings with
+Table~\ref{tab:spin-ot}; Table~\ref{tab:transposed-comparison} instead uses
+same-host measurements.
 
 
 \input{pcs}

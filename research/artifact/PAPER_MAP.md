@@ -20,13 +20,12 @@ PCG, PCS, and Flock results; detailed Flock and Bolt tables are supplementary.
   [its appendix](../paper/structured_uniform_appendix.tex) gives the
   uniform-mixer estimates. The outer-selection proof remains in
   [structured_appendix.tex](../paper/structured_appendix.tex).
-- [Finite appendix](../paper/finite_appendix.tex): spectrum bounds, proof
-  details, and the complete half- and quarter-rate margin tables.
-- [Engineering appendix](../paper/engineering_appendix.tex): all four
-  parameter/length figures, cancellation explanation, and parameter-selection
-  guidance. Diagnostic Q1 curves remain distinct from full certificates.
-- [Implementation appendix](../paper/implementation_appendix.tex): complete
-  timing tables, ordinary-encoding comparison, memory costs, and protocols.
+- [Implementation appendix](../paper/implementation_appendix.tex): Turbo SPIN
+  implementation, setup cost and memory, ordinary-vs-transposed timings, and the
+  same-host comparison with BAA, Expand--Convolute and RAA.
+- BCH--IMT (finite certificates, engineering curves, its encoder and tables) was
+  removed from the paper in version 2; the generators and checks below that
+  name IMT are retained only as history for the earlier version.
 - [Application appendix](../paper/applications_appendix.tex): measured Silent
   OT timings, full PCS and Flock methods, and labeled comparison projections.
   [OT performance](OT_PERFORMANCE.md) pins the per-party libOTe measurements
@@ -44,11 +43,7 @@ bindings are unchanged; moving a result does not change its evidence scope.
 | Scalable SPIN, uniform-mixer inner at 11% (`thm:structured-spin-scalable`) | [Main proof](../paper/structured_proof.tex), [complete inner appendix](../paper/structured_uniform_appendix.tex), [research derivation](../workstreams/turbo_spin_migration/SHARED_INNER_PROOF_DRAFT.md) | The map, three-state envelope, positive-occupation cover, and sparse/fixed-occupation numerical gates have separate replay commands in [REPRODUCING.md](REPRODUCING.md). The analytic region comparison and first-moment assembly are in the paper; this is not a Lean theorem. |
 | Shared BA outer tails (`lem:structured-ba-tails`) | [Appendix proof](../paper/structured_appendix.tex), [original outer certificate](../workstreams/paper_architecture/certificates/single_sampled_ba_rm2sub/linear_time_audit/LINEAR_OUTER_CERTIFICATE.md) | See the outer-tail replay commands below; exact finite regression checks are supplementary. |
 | Finite Turbo SPIN at K=2^16, 2^18, 2^20 (`thm:turbo-spin`) | [Finite proof appendix](../paper/turbo_appendix.tex), [RS8 profile and proof records](../../spin/RS8.md) | The profile links each size's certificate record and the map/API checks. Those checks are distinct from the Scalable numerical replay and do not regenerate the complete finite search. |
-| BCH-256 finite theorem and engineering curve (`thm:finite-bch-spin`, `fig:finite-bch-curve`) | [selected finite IMT results](../workstreams/inner_design/finite_migration/PAPER_RESULTS.md), [finite appendix](../paper/finite_appendix.tex) | `python -B paper/check_finite_integration.py` authenticates accepted evidence and checks exact unions, maps, and transcription. No interval replay. |
-| Quarter-rate operating points (`thm:finite-quarter-spin`) | Same ledger; [independent-map transfer argument](../workstreams/inner_design/asymmetric/TRANSFER_ARGUMENT.md), [outer construction](../workstreams/rate_quarter_bch/SMALLER_OUTER.md) | Same checker; current margins come from IMT receipts, not the older RM2Sub outer study. |
-| Selected transpose performance (`tab:finite-bch-performance`) | [timing and proof bindings](../workstreams/inner_design/finite_migration/PAPER_RESULTS.md) | Same checker; 3 half-rate sizes and 1 certified quarter-rate size. New benchmarks must run serially. |
-| External comparison (`tab:transposed-comparison`) | [external campaign](../workstreams/transposed_comparison/README.md), [combined generator](../paper/build_imt_comparison.py) | `python -B paper/build_imt_comparison.py --check`; IMT replaces only SPIN, retaining external measurements. |
-| IMT Q1 parameter slices (`fig:finite-k-b`, `fig:finite-s-t`, `fig:finite-k-s`) | [study and scope](../workstreams/inner_design/finite_migration/PARAMETER_SLICES.md), [generator](../paper/build_imt_parameter_figures.py) | `python -B paper/build_imt_parameter_figures.py --check` authenticates 130 Q1 cells and five selected matched Q1/full anchors. No full-grid claim. |
+| External comparison (`tab:transposed-comparison`) | [external campaign](../workstreams/transposed_comparison/README.md), [Turbo row data](../paper/data/turbo_spin044_encoder_comparison_20261201.csv) and [provenance](../paper/REGULAR_OT_PERFORMANCE.md) | The non-SPIN rows are the retained external campaign; the Turbo SPIN row (SPIN 0.4.4, native in-place call, same protocol) is recorded in the provenance note. |
 
 ## IMT notation and adjoint check
 

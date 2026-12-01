@@ -78,21 +78,17 @@ terminated-encoder interpretation of Appendix~\ref{sec:bms-question}.
 
 \paragraph{Implementation and Applications.}
 On one Ryzen 9 7950X thread, Turbo SPIN's precomputed transposed encoder
-produces $2^{20}$ $128$-bit blocks from $2^{21}$ input blocks in $2.85$\,ms,
-and $2^{26}$ blocks in $216$\,ms.
-The Silent OT backend uses the bit-level route with a fixed BCH outer
-and IMT inner. It has certified distance above $0.10N$ at five lengths
-through $K=2^{24}$, using rigorous BCH spectrum inequalities; two
-rate-$1/4$ bounds are also given in Appendix~\ref{sec:finite-certificates}.
-Its transposed encoder takes about $9.3$\,ms at $K=2^{20}$ in a separate
-campaign. Appendix~\ref{app:implementation} compares it
-with original and chosen-block BAA~\cite{KolesnikovEtAl2026BA,cryptoeprint:2026/1903};
-Turbo has no matched BAA timing.
-In libOTe's regular-noise Silent OT path, the sender produces $2^{18}$ hashed
-OTs in $2.944$\,ms, or $89.0$ million OTs per second on one core.
-This experiment reuses the full precomputed SPIN code and does not refresh
-its permutations between batches; such refresh is a heuristic outside our
-distance certificates.
+produces $2^{20}$ $128$-bit blocks from $2^{21}$ input blocks in $2.84$\,ms,
+and $2^{26}$ blocks in $214$\,ms.
+On the same host and timing protocol, chosen-block Golay and RM
+BAA~\cite{cryptoeprint:2026/1903} take $8.4$ and $9.7$ times as long at
+$K\approx2^{20}$, and the original BAA implementation~\cite{KolesnikovEtAl2026BA}
+about $11$ times as long (Appendix~\ref{app:transposed-comparison-details}).
+With Turbo SPIN in libOTe's regular-noise Silent OT path, the sender produces
+$2^{18}$ hashed OTs in $1.290$\,ms, or $203$ million OTs per second on one core.
+This experiment uses the full Turbo setup at a certified length and does not
+refresh its permutations between batches; such refresh is a heuristic outside
+our distance certificates.
 It measures local computation with supplied base correlations,
 excluding initial setup and network transport; Section~\ref{sec:spin-pcg}
 specifies the timing scope.
@@ -156,8 +152,10 @@ Section~\ref{sec:regional-spin} defines the shared regional encoder.
 Sections~\ref{sec:structured-distance} and~\ref{sec:turbo-spin}
 give its scalable and finite instantiations.
 Sections~\ref{sec:implementation} and~\ref{sec:applications} evaluate the encoder
-and applications. The appendices contain the complete supporting proofs,
-parameter studies, and detailed experiments.
+and applications. The appendices contain the complete supporting proofs
+and detailed experiments. An earlier version of this paper also described a
+BCH--IMT instantiation of SPIN with finite certificates and an optimized
+encoder; this version certifies, measures and applies Turbo SPIN instead.
 \ifsubmission
 The artifact provides the core SPIN encoder implementation and build instructions.
 \else

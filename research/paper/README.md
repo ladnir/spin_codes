@@ -3,81 +3,41 @@
 The main text defines a regional SPIN encoder with packet width $p$, then
 specializes it to Scalable SPIN ($p=1$) for the asymptotic theorem and
 Turbo SPIN ($p=4$) for finite RS-packet certificates and fast transposed
-encoding.
-Its public binary encoder uses precomputed transposed encoding and has
-certificates at K=2^16, 2^18, and 2^20. The corresponding same-host
-public-API times are 0.099526, 0.461416, and 2.861814 ms; see
-[the RS8 profile](../../spin/RS8.md) for the complete timing protocol.
-The BCH--IMT certificates and comparison table are supporting appendices;
-the OT and PCS application measurements still use BCH--IMT. Turbo has a
-distinct finite proof appendix and is not covered by the Scalable SPIN
-asymptotic theorem.
+encoding. Accumulator SPIN and Random SPIN are supporting warm-up
+constructions with analytic proofs in the supporting appendix.
 
-The updated half-rate encoder tables use the optimized precomputed campaign:
-0.340, 1.460, and 9.289 ms for transposed encoding at K=2^16, 2^18, and 2^20.
-See [the performance ledger](PRECOMPUTED_PERFORMANCE.md) for source bindings,
-timing policy, and the standalone-library regression kept separate from this
-update. The K=2^16 row uses the additional (64,12,2) inner, described informally;
-the original one-round certificate ladder is unchanged. Quarter-rate and standalone PCS timings are unchanged by that encoder update. The lead regular-noise Silent OT result is
-2.944 ms per sender batch at K=2^18 (89.0 million hashed OTs/s), using the full
-precomputed code. See [the regular-noise timing ledger](REGULAR_OT_PERFORMANCE.md).
-The stationary heuristic-refresh comparison remains separate at 84.5 million
-OTs/s; see [its timing ledger](STATIONARY_OT_PERFORMANCE.md).
-`precomputed_results.py` authenticates
-the six new forward/transpose cells from retained local measurements.
+Version 2 certifies, measures and applies only Turbo SPIN. Version 1 also
+described a BCH--IMT instantiation (finite certificates, engineering curves,
+an optimized encoder and its tables); those sections were removed from the
+manuscript, and the paper's IMT generators and checks below are kept only as
+history for that version.
+
+Turbo SPIN has Lean-checked certificates at K = 2^14, 2^16, ..., 2^26 (relative
+distance above 0.10, setup-failure margins above 52 bits) and a distinct finite
+proof appendix; it is not covered by the Scalable SPIN asymptotic theorem.
+Current measurement sources:
+
+- Transposed encoding (`tab:turbo-performance`): SPIN 0.4.3, in-place public API,
+  0.442 / 2.841 / 213.8 ms at K = 2^18 / 2^20 / 2^26. Provenance and harness in
+  [the timing ledger](REGULAR_OT_PERFORMANCE.md) and `bench/`.
+- Ordinary encoding, setup and memory, and the same-host comparison with BAA, EC
+  and RAA (Appendix `app:implementation`): SPIN 0.4.4, `data/turbo_spin044_encoder_comparison_20261201.csv`.
+- Silent OT (libOTe master `1acd63e3`, SPIN 0.4.4): regular noise 1.290 ms per
+  sender batch at K = 2^18 (203 million hashed OTs/s); stationary noise about
+  219 million at K = 2^15..2^17 with 5,000 bytes per batch.
+  `data/libote_turbo_ot_20261201.json`; the same ledger gives the protocol.
+- PCS and Flock: [the application evidence map](../artifact/APPLICATION_RESULTS.md).
+  Run `python -B research/paper/build_application_tables.py --check` from the
+  repository root to check their tables without benchmarking.
 
 Unless stated otherwise, run commands from the repository root.
-
-The PCS application revision adds ordinary-encoder measurements, a standalone
-SPIN–Brakedown section, and the optimized Flock comparison. See
-[the application evidence map](../artifact/APPLICATION_RESULTS.md) for retained
-measurements, timing definitions, and the conditional security scope.
-Run `python -B research/paper/build_application_tables.py --check` from the repository
-root to check its tables without benchmarking.
 
 The asymptotic construction uses the shared Golay--BA-3 outer, the 39/4
 growth constant, and the same 64-bit, 22-state uniform-mixer inner as the
 larger Turbo profiles. Its 11% distance proof is in `structured_proof.tex`
-and `structured_uniform_appendix.tex`. The earlier IMT asymptotic argument
-remains in `structured_imt_appendix.tex` as uncompiled research history.
+and `structured_uniform_appendix.tex`.
 The [reproduction guide](../artifact/REPRODUCING.md#current-scalable-spin-theorem)
 gives the separate numerical replay commands and states their analytic scope.
-The selected finite results now use verified IMT certificates and matching
-timings: five half-rate lengths, plus two quarter-rate distance thresholds
-at K=2^20. See the [integration ledger](../workstreams/inner_design/finite_migration/PAPER_RESULTS.md).
-Figure 1 uses the authenticated 110-cell one-round IMT length study, with
-BCH-256 central and smaller steps at short lengths. The two state-size plots
-retain the earlier 130-cell Q1 grid. The selected BCH-256 curve compares Q1 and full certificates at
-five exactly matching configurations. The diagnostic maps differ from those
-selected maps; no full-grid certificate is claimed.
-The manuscript presents the uniform-mixer inner for its two main constructions
-and IMT for the supporting BCH implementation. Historical
-source and receipt names remain unchanged in the artifact; Reed--Muller
-expansion mathematics and the external RM-based BAA baseline remain in scope.
-No library default changes with this manuscript update.
-
-The engineering explainer keeps one transvection per update. Figure 1 compares
-fixed steps, length-dependent steps, and fixed-map full-refresh references.
-The [length study](../workstreams/inner_design/finite_migration/ADAPTIVE_LENGTH.md)
-derives a local cancellation probability, separates proof slack from encoder
-changes, and gives numerical replay commands. Reproduce its plot with
-`python -B research/paper/build_imt_length_figure.py`; add `--check` to authenticate it.
-The earlier multi-round study is retained as supporting research, not an
-active figure or an additional construction parameter in this section.
-
-Run `python -B research/paper/check_imt_integration.py` from the repository root to
-check the historical IMT map and 11% evidence bindings; this check does not
-verify the current Scalable theorem.
-The finite checker authenticates the seven original certificate targets and
-the additional two-round small-length certificate, seven timing cells, and
-the selected maps. These checks need
-the local generated evidence; a clean source checkout does not include it.
-The asymptotic check is additional to the finite checker and is not
-included in the historical `research/artifact/reproduce.py quick` command.
-Use `python -B research/paper/build_imt_comparison.py --check` for the current
-comparison table. The preceding comparison generator remains historical.
-The [review record](../workstreams/inner_design/imt_asymptotic/d11/PAPER_REVIEW.md)
-describes the analytic review and the preserved evidence boundary.
 
 The paper uses Springer's unmodified LLNCS 2.26 class and `splncs04.bst`,
 vendored here from the [official CTAN package](https://ctan.org/pkg/llncs)
@@ -161,28 +121,10 @@ The pre-restart root-level TeX draft is preserved in
 `../old/paper_draft_pre_spin_2026-08-31/`. Its `ARCHIVE_MANIFEST.md` records
 the moved files, byte lengths, and SHA-256 hashes.
 
-Check finite integration from the repository root:
-
-```text
-python -B research/paper/check_finite_integration.py
-```
-
-Reproduce or check the IMT Q1 slices and matched certificate curve from the retained
-pinned Q1 grid and full-certificate receipts (no grid search or numerical proof replay):
-
-```text
-python -B research/paper/build_imt_parameter_figures.py
-python -B research/paper/build_imt_parameter_figures.py --check
-```
-
-The generator authenticates both the no-constant state grid (130 geometries)
-and the adaptive-length grid (110 cells), with their replay receipts and maps,
-then writes native PGFPlots
-inputs under `research/paper/figures/`. Each input records the Q1 producer's SHA-256.
-The selected BCH-256 plot compares Q1 with the full certificate for the exact
-same maps at five lengths. It does not certify the different smaller-outer
-diagnostic maps. See the [reproduction guide](../artifact/REPRODUCING.md) for
-the evidence-package boundary and separate replay instructions.
+The version-1 BCH--IMT checks (`check_finite_integration.py`,
+`check_imt_integration.py`, `build_imt_*.py`) need local generated evidence
+that a clean checkout does not include. They do not check any result in the
+current manuscript.
 
 Earlier revisions were also compiled with TeX Live in WSL Ubuntu. Their old
 checkout and output paths are historical; use the commands above for this tree.

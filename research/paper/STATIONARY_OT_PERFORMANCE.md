@@ -1,5 +1,8 @@
 # Stationary Silent OT timing update
 
+**Historical.** Superseded by the Turbo SPIN campaign in `REGULAR_OT_PERFORMANCE.md`
+(2026-11-30); the paper no longer cites these numbers.
+
 The paper reports **3.100658 ms** for a sender batch of 262144 hashed OTs:
 **84.5446 million OTs/s**, rounded to 3.101 ms and 84.5 million in prose.
 This is measured production-path computation, not a projection from encoder speed.

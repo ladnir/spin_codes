@@ -38,31 +38,6 @@ data, separate from working state.
 The full encoder also needs a linear-time outer, as accounted for in
 \eqref{eq:structured-cost} below.
 
-\subsubsection{Finite Parameter Selection}
-\label{sec:finite-parameter-extrapolation}
-
-The finite theorem and Figure~\ref{fig:finite-bch-curve} provide certified
-choices, rather than an extrapolated parameter schedule.
-The selector's objective is measured encoding cost subject to a complete
-first-moment bound at the requested length and margin.
-A diagnostic calculation can rank candidates, but acceptance requires
-outward arithmetic and coverage of every nonzero occupation.
-
-The inner parameters control different costs. Increasing $t$ reduces the
-number of recursive steps; increasing $s$ can suppress cancellations but
-increases the local arithmetic. The selected map also matters, not merely
-its dimensions. For $t=2^m$, an $s$-dimensional subcode of
-$\operatorname{RM}(2,m)$ requires
-\begin{equation}
-  s\le 1+m+\binom m2.
-  \label{eq:rm-expansion-capacity}
-\end{equation}
-This dimension constraint is an admissibility test, not a distance guarantee.
-Changing the outer or selected map requires a matching spectrum calculation
-and inner analysis. The fixed $(128,19)$ inner, certified at all five
-tested lengths, shows that useful finite coverage need not require
-retuning at every message length.
-
 \subsubsection{Cost Model}
 
 Scalable SPIN's work bound counts Boolean circuit operations for a fixed setup.
