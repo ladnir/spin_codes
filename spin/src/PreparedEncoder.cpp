@@ -65,7 +65,18 @@ struct TurboBank {
         Words innerWords(innerSeed^0x62616e6b696e6e72ULL);
         std::iota(epochs.begin(),epochs.end(),0U);
         for(auto n=epochs.size();n>1;--n) std::swap(epochs[n-1],epochs[below(innerWords,n)]);
+        // The gather reads the bank in shuffled order; once the bank has left
+        // the cache (large K, after the caller's own data passes) each 72-byte
+        // record is a dependent miss. Prefetch a few records ahead. A hint
+        // only: the copied values are unchanged.
+        constexpr std::size_t ahead=16;
         for(std::size_t e=0;e<epochs.size();++e) {
+#if defined(__GNUC__) || defined(__clang__)
+            if(e+ahead<epochs.size()) {
+                const auto* next=b.updates.data()+9*epochs[e+ahead];
+                __builtin_prefetch(next);__builtin_prefetch(next+8);
+            }
+#endif
             std::memcpy(l.updates.data()+9*e,b.updates.data()+9*epochs[e],9*sizeof(std::uint64_t));
             if(oracle) l.reverseMatrices[e]=b.reverseMatrices[epochs[e]];
         }
