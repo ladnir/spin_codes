@@ -8,9 +8,8 @@ constructions with analytic proofs in the supporting appendix.
 
 Version 2 certifies, measures and applies only Turbo SPIN. Version 1 also
 described a BCH--IMT instantiation (finite certificates, engineering curves,
-an optimized encoder and its tables); those sections were removed from the
-manuscript, and the paper's IMT generators and checks below are kept only as
-history for that version.
+an optimized encoder and its tables); those sections, their generators,
+checks and evidence were removed, and git history keeps them.
 
 Turbo SPIN has Lean-checked certificates at K = 2^14, 2^16, ..., 2^26 (relative
 distance above 0.10, setup-failure margins above 52 bits) and a distinct finite
@@ -108,23 +107,17 @@ cd ../..
 
 Start at the repository's [artifact guide](../artifact/README.md) for the
 one-command checks and [paper-to-code map](../artifact/PAPER_MAP.md).
-The historical wrapper `python -B research/artifact/reproduce.py paper` first
-checks retained evidence, then builds under `research/output/pdf/`. It requires
-local research inputs. Use the direct build above for the ePrint PDF under
-`output/pdf/`; that build has no numerical-evidence dependency.
+`python -B research/artifact/reproduce.py paper` first runs the quick checks
+(Scalable certificate pins and the application tables), then builds under
+`research/output/pdf/`. Use the direct build above for the ePrint PDF under
+`output/pdf/`.
 
 The earlier [revision plan](REVISION_PLAN.md) is historical; it predates
-the Scalable SPIN and Turbo SPIN presentation. The root-level restructure
-plan is also historical.
+the Scalable SPIN and Turbo SPIN presentation.
 
 The pre-restart root-level TeX draft is preserved in
 `../old/paper_draft_pre_spin_2026-08-31/`. Its `ARCHIVE_MANIFEST.md` records
 the moved files, byte lengths, and SHA-256 hashes.
-
-The version-1 BCH--IMT checks (`check_finite_integration.py`,
-`check_imt_integration.py`, `build_imt_*.py`) need local generated evidence
-that a clean checkout does not include. They do not check any result in the
-current manuscript.
 
 Earlier revisions were also compiled with TeX Live in WSL Ubuntu. Their old
 checkout and output paths are historical; use the commands above for this tree.

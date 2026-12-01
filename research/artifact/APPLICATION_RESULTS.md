@@ -1,7 +1,7 @@
 # Ordinary encoding, SPIN–Brakedown, and Flock
 
 The current standalone encoder timings are recorded in the
-[precomputed performance ledger](../paper/PRECOMPUTED_PERFORMANCE.md).
+precomputed performance ledger (version 1, removed; see git history).
 At K=2^20, ordinary encoding takes 9.031 ms and transposed encoding takes
 9.289 ms; the approximate original-BAA comparison is now 3.4x. These replace
 the earlier standalone encoder timings below. The OT and standalone PCS measurements retain their separate campaigns.
@@ -10,7 +10,7 @@ Flock uses the new integrated campaign described below; no measurements are resc
 The 2026-09-17 OT integration replaces the former 8 ms tree / 50M OT/s projection
 with existing measured libOTe results: 19.531/20.625 ms per sender/receiver
 without hashing, and 22.099/21.841 ms with hashing, at K=2^20. See
-[OT performance](OT_PERFORMANCE.md) for the timing contract, source and log
+[the Silent OT ledger](../paper/REGULAR_OT_PERFORMANCE.md) for the timing contract, source and log
 pins, and reproduction commands. No new benchmark was run.
 The PCS 100-bit target is an interactive fixed-matrix testing
 bound, not a complete extraction/Fiat--Shamir/composition theorem. See
@@ -331,7 +331,7 @@ bits at K=65536 and 50.1890763816 bits at K=262144. These are minus log2 of
 exact rational upper bounds on setup failure, not PCS soundness levels.
 The receipts and component budgets are recorded in
 [`PAPER_RESULTS.md`](../workstreams/inner_design/finite_migration/PAPER_RESULTS.md)
-and authenticated by `paper/imt_results.py`. The earlier 53.9443672720-bit
+and authenticated by `paper/imt_results.py` (version 1, removed). The earlier 53.9443672720-bit
 K=65536 setup margin belongs to the previous inner, not the measured IMT code.
 Setup failure is charged once for a shared code, not once per row or proof.
 
@@ -411,7 +411,7 @@ implementations; the current transposed comparison cannot supply those numbers.
 
 ## Writing-pass validation
 
-The application-table check and existing `paper/check_finite_integration.py`
+The application-table check and version-1 `paper/check_finite_integration.py` (removed)
 pass. The latter preserves the five finite margins, selected-map checks, and
 previous transposed timing entries; it is not a full numerical proof replay.
 The author draft builds with TeX Live 2026 and has no unresolved references or

@@ -18,14 +18,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      # Generated IMT evidence is author-side data, outside the core-code artifact.
-      # These tests do not claim certificate or numerical-replay verification.
-      - name: Artifact packaging and missing-evidence rejection tests
+      - name: Artifact checks (Scalable certificate pins, document links)
         working-directory: research
         run: python -B -m unittest discover -s artifact -p "test_*.py"
-      - name: Exact-union adapter tests
+      - name: Paper regression tests
         working-directory: research
-        run: python -B -m unittest discover -s paper -p "test_imt_results.py"
-      - name: Manuscript terminology tests
-        working-directory: research
-        run: python -B -m unittest discover -s paper -p "test_imt_narrative.py"
+        run: python -B -m unittest discover -s paper -p "test_*.py"

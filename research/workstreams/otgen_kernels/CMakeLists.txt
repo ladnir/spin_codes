@@ -19,6 +19,13 @@ add_executable(otgen_bench bench.cpp)
 target_link_libraries(otgen_bench PRIVATE spin::spin)
 target_compile_options(otgen_bench PRIVATE ${OTGEN_ARCH_LIST} -O3)
 
+add_executable(otgen_ggm_floor ggm_floor.cpp)
+target_compile_options(otgen_ggm_floor PRIVATE ${OTGEN_ARCH_LIST} -O3)
+
+add_executable(otgen_spin_scale spin_scale.cpp)
+target_link_libraries(otgen_spin_scale PRIVATE spin::spin)
+target_compile_options(otgen_spin_scale PRIVATE ${OTGEN_ARCH_LIST} -O3)
+
 if(OTGEN_FUSED)
   # Patched copies of SPIN's two AVX-512 transpose stages with an inlined hook.
   # The library sources are only read; the copies live in the build tree.
@@ -45,4 +52,28 @@ if(OTGEN_FUSED)
   endfunction()
   otgen_fused_target(otgen_fused 0)
   otgen_fused_target(otgen_fused_outline 1)
+
+  # Hash fusion: hook around each outer-stage group (see otgen_post_hook.h).
+  otgen_patch(${SPIN_SOURCE_DIR}/src/rs8/Fast.cpp ${CMAKE_BINARY_DIR}/hooked/FastPost.cpp
+    "group<Stream>(in+groupStride*g,out+128*g,plan.field.data()+8*g);"
+    "{ group<Stream>(in+groupStride*g,::otgen::postDst(out,g),plan.field.data()+8*g); ::otgen::postHash(out,g); }"
+    otgen_post_hook.h)
+  set_source_files_properties(${CMAKE_BINARY_DIR}/hooked/FastPost.cpp PROPERTIES INCLUDE_DIRECTORIES "${S}/rs8")
+  add_executable(otgen_fusehash fusehash.cpp
+    ${S}/Cpu.cpp ${S}/rs8/SetupScalar.cpp ${S}/rs8/Portable.cpp ${S}/rs8/ForwardFast.cpp
+    ${S}/certified22/Setup.cpp ${S}/certified22/SetupPortable.cpp ${S}/certified22/Scalar.cpp
+    ${S}/certified22/SetupAvx2.cpp ${S}/certified22/SetupFast.cpp ${S}/certified22/RouteFast.cpp
+    ${CMAKE_BINARY_DIR}/hooked/FastPost.cpp)
+  target_include_directories(otgen_fusehash PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${S} ${SPIN_SOURCE_DIR}/include)
+  target_compile_definitions(otgen_fusehash PRIVATE SPIN_AVX512=1 SPIN_WORKSPACE_ROUTING_OPT=1)
+  target_compile_options(otgen_fusehash PRIVATE ${OTGEN_ARCH_LIST} -O3 -fno-strict-aliasing)
+
+  # Bit-vector SPIN transpose (bitenc.h).
+  add_executable(otgen_bitenc bitenc_bench.cpp
+    ${S}/Cpu.cpp ${S}/rs8/SetupScalar.cpp ${S}/rs8/Portable.cpp ${S}/rs8/ForwardFast.cpp ${S}/rs8/Fast.cpp
+    ${S}/certified22/Setup.cpp ${S}/certified22/SetupPortable.cpp ${S}/certified22/Scalar.cpp
+    ${S}/certified22/SetupAvx2.cpp ${S}/certified22/SetupFast.cpp ${S}/certified22/RouteFast.cpp)
+  target_include_directories(otgen_bitenc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${S} ${SPIN_SOURCE_DIR}/include)
+  target_compile_definitions(otgen_bitenc PRIVATE SPIN_AVX512=1 SPIN_WORKSPACE_ROUTING_OPT=1)
+  target_compile_options(otgen_bitenc PRIVATE ${OTGEN_ARCH_LIST} -O3 -fno-strict-aliasing)
 endif()

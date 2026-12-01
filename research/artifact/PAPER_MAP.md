@@ -24,12 +24,12 @@ PCG, PCS, and Flock results; detailed Flock and Bolt tables are supplementary.
   implementation, setup cost and memory, ordinary-vs-transposed timings, and the
   same-host comparison with BAA, Expand--Convolute and RAA.
 - BCH--IMT (finite certificates, engineering curves, its encoder and tables) was
-  removed from the paper in version 2; the generators and checks below that
-  name IMT are retained only as history for the earlier version.
+  removed from the paper in version 2, together with its generators, checks and
+  evidence; git history keeps them.
 - [Application appendix](../paper/applications_appendix.tex): measured Silent
   OT timings, full PCS and Flock methods, and labeled comparison projections.
-  [OT performance](OT_PERFORMANCE.md) pins the per-party libOTe measurements
-  and their reproduction contract.
+  [The Silent OT ledger](../paper/REGULAR_OT_PERFORMANCE.md) pins the libOTe
+  measurements and their reproduction contract.
 
 All are included in both PDF builds. Figure/table generators and data
 bindings are unchanged; moving a result does not change its evidence scope.
@@ -44,26 +44,6 @@ bindings are unchanged; moving a result does not change its evidence scope.
 | Shared BA outer tails (`lem:structured-ba-tails`) | [Appendix proof](../paper/structured_appendix.tex), [original outer certificate](../workstreams/paper_architecture/certificates/single_sampled_ba_rm2sub/linear_time_audit/LINEAR_OUTER_CERTIFICATE.md) | See the outer-tail replay commands below; exact finite regression checks are supplementary. |
 | Finite Turbo SPIN at K=2^16, 2^18, 2^20 (`thm:turbo-spin`) | [Finite proof appendix](../paper/turbo_appendix.tex), [RS8 profile and proof records](../../spin/RS8.md) | The profile links each size's certificate record and the map/API checks. Those checks are distinct from the Scalable numerical replay and do not regenerate the complete finite search. |
 | External comparison (`tab:transposed-comparison`) | [external campaign](../workstreams/transposed_comparison/README.md), [Turbo row data](../paper/data/turbo_spin044_encoder_comparison_20261201.csv) and [provenance](../paper/REGULAR_OT_PERFORMANCE.md) | The non-SPIN rows are the retained external campaign; the Turbo SPIN row (SPIN 0.4.4, native in-place call, same protocol) is recorded in the provenance note. |
-
-## IMT notation and adjoint check
-
-The step inputs, outputs, and state vectors use columns; the full
-message/codeword generator convention remains row-oriented. Thus the local
-map matrices have shapes `A: t x s` and `C: s x t`. The reverse recurrence
-uses `C^T` for output feedback and `A^T` for state feedback.
-Weighted transfer measures propagate as rows, with `e_Z` the zero-state unit
-row in the finite IMT and Scalable uniform-mixer arguments. Collatz witnesses
-and the terminal all-ones vector are columns. The finite IMT occupation
-envelope is a binomial mixture of transfer bounds for uniform fixed-weight
-inputs; the Scalable uniform-mixer proof uses its three-state envelope.
-
-Run `python -B -m unittest discover -s paper -p test_imt_adjoint.py` to compare
-the reverse recurrence against the transpose of an independently assembled
-full forward matrix. The exact binary checks cover independent small maps
-and the selected manuscript maps over one and three steps. They test the
-algebra, not the native implementation or the distance certificate.
-The 2026-09-17 check passed; the finite and asymptotic integration checks
-also passed after these notation-only changes.
 
 ## Shared outer-tail replay
 
@@ -92,8 +72,7 @@ python -B verify_outer_interval.py --mode low-tail --max-boxes 100000 --max-dept
 The 2026-09-17 replay passed both checks at 60-digit interval precision.
 It reproduced the sparse geometric base upper endpoint `0.6565638131135586`
 and the dense upper endpoint `-7.686951035770771e-08`, with 6,747 processed
-boxes and no unresolved boxes. These checks concern the BA outer only; they
-are not a fresh replay of the complete IMT distance certificate.
+boxes and no unresolved boxes. These checks concern the BA outer only.
 The historical directory name does not change that scope.
 
 ## Application measurements
@@ -109,69 +88,3 @@ records its timing and communication assumptions. The arithmetic-only
 [communication calculator](../paper/bolt_communication.py) supplies the proof-size
 estimate; `python -B -m unittest discover -s paper -p 'test_bolt_communication.py'`
 checks the Merkle expectation against exhaustive small-tree enumeration.
-
-## Selected finite IMT certificates
-
-| Outer / rate | log2 K | Relative distance | Full margin (display only) |
-|---|---:|---:|---:|
-| BCH-256 / 1/2 | 16 | .10 | 41.818327 |
-| BCH-256 / 1/2 | 18 | .10 | 50.189076 |
-| BCH-256 / 1/2 | 20 | .10 | 50.062088 |
-| BCH-256 / 1/2 | 22 | .10 | 48.390492 |
-| BCH-256 / 1/2 | 24 | .10 | 46.457255 |
-| BCH-128 / 1/4 | 20 | .165 | 41.048168 |
-| BCH-128 / 1/4 | 20 | .19 | 30.033491 |
-
-The half-rate lengths share their IMT maps with each other, not with the
-current Scalable construction.
-The quarter-rate code shares the expansion but uses weight-three feedback.
-Theorems use exact rational upper bounds, not rounded display values.
-The certified curve is not an estimate of the true BCH-256 spectrum.
-
-## Finite probability reductions
-
-The finite appendix states the output-tilt domain, the triangular index range
-of the sparse recurrence, the contribution covered by each density interval,
-and the independence and Bessel integral used in the tilted density comparison.
-These clarifications do not change a certificate or parameter.
-
-Run `python -B -m unittest discover -s paper -p test_finite_probability.py`
-for four exact small-instance checks: ordered region coefficients, shuffled
-Bernoulli domination, the sparse envelope including the all-one label, and
-the exponential-tilt likelihood ratio. These use rational arithmetic and
-synthetic noncommuting transfers; they do not replay the selected IMT bounds.
-Use `python -B paper/check_finite_integration.py` for the separate check of
-seven selected certificate targets, map transcription, and exact unions.
-
-## Evidence and release boundary
-
-The IMT checker authenticates accepted receipt pins and their source inputs,
-checks exact sums (including outward-rounded quarter-rate ceilings), and
-compares the selected maps to the manuscript and implementation headers.
-It is not a fresh numerical replay or an independent analytic proof review.
-
-The external comparison retains its 2026-09-11 campaign. Two shared SPIN
-source files have since changed; the combined generator authenticates their
-measured bytes from commit `aafb3f59e7c3541e19b8623520c8a407ee2219e8`.
-It does not ignore their hashes or substitute today's source. The new IMT
-series was measured separately under the same host/compiler/protocol.
-
-Generated IMT evidence remains local and uncommitted. A source-only checkout
-must obtain or regenerate the pinned inputs before these checks can pass.
-The older `reproduce.py inventory/evidence/pack-evidence` commands cover
-the historical BCH/RM2Sub evidence set, not a complete current IMT release.
-The [reproduction guide](REPRODUCING.md) retains those historical procedures.
-
-Use `python -B artifact/imt_reproduce.py inventory` for the selected finite
-IMT evidence instead. Its 753-file inventory authenticates the eight accepted
-root receipts and their declared source pins. `pack --output <fresh.zip>`
-packages that set and verifies its archived bytes. Neither command runs
-interval arithmetic. Add `--include-q1` to include the diagnostic grid (766
-files total rather than 753). The local
-inventory is complete; no current IMT archive has been published.
-
-The broader plots now follow the agreed Q1-focused scope. Their 130-cell grid
-does not by itself establish full margins. The selected BCH-256 curve supplies
-five matched Q1/full comparisons, not endpoint certificates for the different
-diagnostic BCH-64/128 maps. Full-grid proof search is no longer a prerequisite
-for this engineering explanation.
