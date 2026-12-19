@@ -26,18 +26,22 @@ def run(args):
     if args.output.exists():
         raise FileExistsError('fresh candidate path required')
     start = time.monotonic()
-    physical = json.loads(args.physical_receipt.read_text(encoding='utf-8'))
-    record = physical['map_record']
-    rows = [int(x, 16) for x in record['expansion_rows_hex']]
     lean = ROOT / 'research/lean/SpinCodes/UniformMixer/Map22.lean'
     text = lean.read_text(encoding='utf-8')
     literal = text.split('def rowMask : Fin 22 → ℕ := ![', 1)[1].split(']', 1)[0]
-    lean_rows = [int(x, 16) for x in re.findall(r'0x[0-9a-fA-F]+', literal)]
+    rows = [int(x, 16) for x in re.findall(r'0x[0-9a-fA-F]+', literal)]
     columns = [sum(((row >> p) & 1) << i for i, row in enumerate(rows)) for p in range(64)]
     identity = dict(bits=22, width=64, expansion_rows=list(map(hex, rows)), feedback_columns=columns)
     digest = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    if rows != lean_rows or len(rows) != 22 or columns != record['feedback_columns'] or digest != MAP:
-        raise ValueError('actual Lean Map22 and retained producer map must agree exactly')
+    if len(rows) != 22 or digest != MAP:
+        raise ValueError('Lean Map22 differs from the certified map')
+    receipt_digest = None
+    if args.physical_receipt is not None:
+        raw = args.physical_receipt.read_bytes()
+        record = json.loads(raw)['map_record']
+        if rows != [int(x, 16) for x in record['expansion_rows_hex']] or columns != record['feedback_columns']:
+            raise ValueError('Lean Map22 and retained producer map must agree exactly')
+        receipt_digest = hashlib.sha256(raw).hexdigest()
     size = 1 << 22
     images = np.zeros(size, dtype=np.uint64)
     width = 1
@@ -94,7 +98,7 @@ def run(args):
             coefficients=[[table[level, w] for w in range(4*j+1)] for level in levels]))
     result = dict(schema='turbo-coarse-packet-profile-candidate-1',
         scope='Untrusted compact exact integer candidates; not Lean-authenticated counts or a probability certificate.',
-        map_sha256=MAP, physical_receipt_sha256=hashlib.sha256(args.physical_receipt.read_bytes()).hexdigest(),
+        map_sha256=MAP, physical_receipt_sha256=receipt_digest,
         lean_map_sha256=hashlib.sha256(lean.read_bytes()).hexdigest(),
         expansion_rows_hex=list(map(hex, rows)), profiles=profiles, multiplicities=multiplicities,
         state_count=size, nonzero_state_count=size-1, packet_slots=16, small_births=births,
@@ -110,7 +114,7 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--physical-receipt', type=Path, required=True)
+    parser.add_argument('--physical-receipt', type=Path, help='Also compare the map with a historical receipt')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--max-seconds', type=float, default=30)
     parser.add_argument('--_worker', action='store_true', help=argparse.SUPPRESS)

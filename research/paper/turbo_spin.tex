@@ -16,7 +16,7 @@ input group as eight rows of four
 symbols over $\F_{16}$. Encode each row by the same systematic MDS
 RS$[8,4]$ code. The eight symbols at one code position form a $32$-bit
 column. For each group and each of its eight columns, independently sample
-a nonzero element of $\F_{2^{32}}$ and apply the binary adjoint of
+a uniform nonzero element of $\F_{2^{32}}$ and apply the binary adjoint of
 multiplication by that element. This orientation makes the transposed
 encoder apply field multiplication directly. The column maps are part of
 the sampled code and remain fixed for every message.
@@ -84,12 +84,10 @@ original packet positions while retaining their four-bit values.
 The first-moment calculation treats one and two active groups with their
 support information intact. For three or more, a pointwise bound on the
 outer measure transfers the existing regional inner bounds.
-Appendix~\ref{app:turbo-proof} explains the calculation. At every listed
-length, a Lean development checks the complete distance bound, including
-every numerical certificate; it is the authority for
-Theorem~\ref{thm:turbo-spin}.
+Appendix~\ref{app:turbo-proof} explains the calculation and identifies the
+Lean proofs of the rate and all seven distance bounds.
 
-A smaller state is also workable. A paired $15$-state map encodes about
+A paired map with a $15$-bit state encodes about
 $14\%$ faster at $K\le2^{16}$, and a numerical check gives it a margin of
 $61.88$ bits at $K=2^{16}$, but we do not formalize it and use $s=22$
 throughout.
@@ -98,6 +96,6 @@ The fixed $128$-bit local outer and four-bit packet route give no
 asymptotic guarantee here. Scalable SPIN instead increases its outer
 length with $N$ and uses a bit-level route.
 
-Table~\ref{tab:turbo-performance} reports the corresponding precomputed
-transposed encoding times. The application measurements below use the
-supporting BCH--IMT encoder instead.
+Table~\ref{tab:turbo-performance} reports precomputed Turbo SPIN transposed
+encoding times. The polynomial commitment and Flock experiments use
+Turbo SPIN. The Silent OT experiments use BCH--IMT.

@@ -5,8 +5,8 @@ We integrate SPIN--Brakedown into Flock~\cite{flock26} to measure its
 effect inside a larger prover. Flock checks batches of Boolean constraints
 and reduces them to claims about a committed witness. Our integration
 replaces its Ligerito PCS~\cite{ligerito25} with the construction in
-Section~\ref{sec:spin-pcs}, with Turbo SPIN. SPIN improves prover throughput
-by $2.48\times$ and $1.74\times$ at the two measured workloads.
+Section~\ref{sec:spin-pcs} using Turbo SPIN. The measured prover throughput
+ratios are $2.48\times$ and $1.74\times$ at the two workloads.
 
 \paragraph{Adapting the Opening Interface.}
 Flock's final claims carry interpolation weights on a small group
@@ -31,8 +31,6 @@ fixed linear constraints directly. The Ligerito configuration receives
 the applicable improvements as well. In particular, its existing
 column buffers can supply an intermediate zerocheck value, avoiding
 duplicate work. These changes preserve the checked protocol messages.
-The comparison below uses both PCS backends within this optimized
-implementation, rather than attributing shared improvements to SPIN.
 
 \begin{table}[tb]
 \centering
@@ -52,22 +50,28 @@ Compressions & PCS & Prover (ms) & Verify (ms) & Proof (MiB) \\
 \end{table}
 
 \paragraph{Measurement Method.}
-Both backends use the same Flock implementation, deterministic input stream,
-and compiler settings, and the single-worker hardware environment of the
-standalone PCS experiment: one Ryzen 9 7950X core at $4.5$\,GHz, with boost
-disabled. The build uses Rust 1.96.0, GCC 15.2, native CPU instructions, and
-64-byte function alignment. The Turbo SPIN rows come from a later campaign on
-the same host than the Ligerito rows. For SPIN, each workload has two
-processes; each excludes one warmup proof and measures nine, and each entry
-is the pooled median of eighteen proofs. Each process starts only after the
-host has been otherwise idle for one minute. For Ligerito, each workload has
-two processes that each exclude five warmup and settling proofs and measure
-four; each entry is the mean of two process medians. Every generated proof
-is verified.
+We measured Ligerito in September and Turbo SPIN in November on the same
+Ryzen 9 7950X core, with boost disabled and a requested frequency of
+$4.5$\,GHz. Both campaigns used the same deterministic input stream,
+Rust~1.96.0, native CPU instructions, and 64-byte function alignment.
+The source revisions and builds differed, including changes to Flock's
+witness processing and zerocheck.
+
+For each workload we ran two processes per backend and verified every
+proof. Both campaigns excluded trial~0 as a warmup. For Ligerito we
+allowed four more trials for settling, took the median of trials~5--8
+in each process, and averaged the two medians. For Turbo SPIN we report
+the pooled median of trials~1--9 from both processes.
 Prover time includes witness generation, commitment, and proving. Setup,
 verification, and outer proof serialization are outside the interval.
 Serialization inside the SPIN opening remains timed because its bytes
 enter the protocol transcript.
+
+Applying the September rule to the recorded Turbo SPIN trials gives
+prover times of $86.70$ and $327.40$\,ms. The throughput ratios change
+by $0.15\%$ and $0.09\%$, respectively. This check accounts for trial
+selection and aggregation. The effect of the build changes remains
+part of the comparison.
 
 \paragraph{Prover Costs.}
 At the smaller workload, commitment takes $12.1$\,ms with SPIN--Brakedown

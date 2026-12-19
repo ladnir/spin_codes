@@ -4,10 +4,11 @@ Fast binary linear encoders for cryptographic applications. The standalone
 C++20 library lives in [`spin/`](spin/README.md); the paper and supporting
 research live alongside it and are not build dependencies.
 
-The library offers paper SPIN (BCH outer, IMT inner) and the newer RS packet
-construction. Both use the common `Code` interface. RS packets currently support
-precomputed transposed encoding of 128-bit records; paper SPIN also supports
-forward encoding, wide records, and generic XOR types.
+SPIN 0.4 implements Turbo SPIN with forward and transposed encoding.
+See the [paper](research/paper/README.md) and the
+[Turbo certificate replay guide](research/lean/ladder_plans/README.md).
+The paper's Silent OT results use the earlier BCH–IMT encoder, which
+is available in [the pre-0.4 tree](https://github.com/ladnir/spin_codes/tree/584a7fb6/spin).
 
 ## Build the library
 
@@ -18,18 +19,16 @@ ctest --test-dir out/spin -C Release --output-on-failure
 cmake --install out/spin --config Release --prefix /path/to/install
 ```
 
-The library supports Linux/GCC and Windows/MSVC on x86-64. Paper SPIN requires
-AVX2; RS packets also have an SSE2 fallback. AVX-512 kernels are selected at
-runtime where available. ARM is not yet supported.
+The library includes portable C++ and optimized x86-64 and AArch64 kernels.
 No Python, TeX, libOTe, or Hypercat dependency is required to build the library.
 
 ```cmake
-find_package(spin 0.3 CONFIG REQUIRED)
+find_package(spin 0.4 CONFIG REQUIRED)
 target_link_libraries(my_target PRIVATE spin::spin)
 ```
 
 See the [library guide](spin/README.md) for API examples, supported sizes,
-generic XOR-element support, forward and transposed encoding, and tests.
+forward and transposed encoding, and tests.
 The library exposes explicit code parameters; protocol integrations choose
 their own parameter and security policies.
 

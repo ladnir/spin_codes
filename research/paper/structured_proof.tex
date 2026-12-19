@@ -71,8 +71,8 @@ the distance calculation. For each step, independently sample
 $M_i\gets\mathrm{GL}(22,2)$, independently of the outer and route.
 For every fixed nonzero state $q$, $M_iq$ is uniform over the nonzero
 states. All these choices belong to one setup fixed for every message.
-The same $s=22$ inner map and update law appear in the larger finite
-Turbo profiles of Section~\ref{sec:turbo-spin}.
+Turbo SPIN uses the same $s=22$ inner map and update law at all seven
+lengths in Section~\ref{sec:turbo-spin}.
 
 \begin{theorem}[Scalable SPIN]
 \label{thm:structured-spin-scalable}
@@ -86,8 +86,10 @@ For the setup above,
   \label{eq:structured-spin-distance}
 \end{equation}
 The probability is over the two BAA permutations, all route permutations,
-and the independent uniform state maps. Every realized code has rate $1/2$. Its ordinary
-and transposed encoders use $O(N_m)$ bit operations.
+and the independent uniform state maps. Every realized code has rate $1/2$.
+For each fixed setup, the encoder and its transpose each admit a circuit
+of at most $272N_m$ gates, counting XORs and ANDs with fixed coefficients
+and allowing free wiring and zero constants.
 \end{theorem}
 
 The argument has three parts. First, control the realized spectrum of the
@@ -400,7 +402,7 @@ outer-word counts, mark conditioning, and the schedule
  \qquad(4096\le Q\le10^{-4}L)
  \label{eq:shared-sparse-final}
 \end{equation}
-The cutoff makes the remainder uniform even when $Q$ grows slowly.
+The remainder is uniform even for slowly growing $Q$.
 Appendix~\ref{app:shared-inner-proof} gives the exact contraction and
 all conditioning remainders.
 
@@ -462,8 +464,15 @@ Markov's inequality and $\Prob[\mathcal G_b^c]=o(1)$ prove the
 distance claim.
 
 The outer is injective, and Lemma~\ref{lem:structured-inner-bijective}
-proves inner bijectivity for every setup. The Golay base circuits,
-two accumulators, outer permutations, and route use $O(N)$ work.
-Each fixed-width state update has constant bit-operation cost, so the
-inner and its transpose also use $O(N)$ work.
+proves inner bijectivity for every setup. A binary $u$-input, $v$-output
+linear map costs at most $2uv$ gates by direct evaluation.
+The $12$-to-$24$ Golay blocks thus cost $24N_m$ gates in total.
+Each accumulator step maps two bits to two bits (output and next state),
+so the two accumulators cost at most $16N_m$ gates together. The route
+and the outer permutations only rearrange wires. Each inner step maps
+$64+22$ bits to $64+22$ bits and costs at most $14{,}792$ gates.
+The total is at most $40N_m+14{,}792(N_m/64)\le272N_m$.
+Reversing the composition and transposing each local map preserves this
+count. In the reverse scan, discarded states become zero inputs and
+fixed zero inputs become discarded outputs.
 \end{proof}

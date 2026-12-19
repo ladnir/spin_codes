@@ -213,11 +213,26 @@ def emit_tilt(k, fam, manifest):
     return rows, zlast
 
 
+def check_rs8_counts(counts_num, counts_den):
+    """Cross-check every shell by shortening and inclusion-exclusion on packet slots."""
+    field_size = 1 << 32
+    # For a fixed set of h columns, subtract the exact counts on strict subsets.
+    support = [0] * 9
+    expected = [Q(0)] * 65
+    for h in range(5, 9):
+        support[h] = field_size ** (h - 4) - 1 - sum(comb(h, j) * support[j] for j in range(5, h))
+        factor = Q(comb(8, h) * support[h], (field_size - 1) ** h)
+        for v in range(h, 8 * h + 1):
+            # Choose v slots meeting all h columns, then assign their nonzero labels.
+            slots = sum((-1) ** j * comb(h, j) * comb(8 * (h - j), v) for j in range(h + 1))
+            expected[v] += factor * slots * 15 ** v
+    if sum(expected) != 2**128 - 1 or [Q(n, counts_den) for n in counts_num] != expected:
+        raise ValueError('RS8 count mismatch')
+
+
 def main():
     counts_num, counts_den = rs8_counts()
-    ref = json.loads(Path('C:/Users/peter/repo/permute_conv-github-bch/tmp/k18-rs8-gf32-s22-v1.json').read_text())
-    exact = list(map(Q, ref['exact_expected_shells']))
-    assert all(Q(counts_num[v], counts_den) == exact[v] for v in range(65)), 'RS8 count mismatch'
+    check_rs8_counts(counts_num, counts_den)
     (OUT).mkdir(parents=True, exist_ok=True)
     (OUT.parent / '.gitignore').write_text('*\n!.gitignore\n', encoding='utf-8')
     manifest = dict(schema='turbo-k20-sparse-cert-manifest-1', R=R, d=D, s_bits=S_BITS,

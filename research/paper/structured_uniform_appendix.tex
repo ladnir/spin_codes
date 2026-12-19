@@ -282,9 +282,9 @@ satisfies, uniformly in its realized weight $w$,
  \qquad\epsilon_b=O(\ln b/b).
  \label{eq:shared-row-likelihood}
 \end{equation}
-Relative to a fair row, its message-counting measure costs at most
-$\exp\{b((\ln2)/2+\ell+\epsilon_b)\}$. This is a comparison after
-summing messages, rather than a distributional claim about one fixed
+Dividing by the fair-row probability $2^{-b}$ gives an upper bound of
+$\exp\{b((\ln2)/2+\ell+\epsilon_b)\}$ on the ratio. This comparison
+sums over messages. It gives no distributional claim for a fixed
 constituent word.
 
 Fix $4096\le Q\le10^{-4}L$ and put $\alpha=Q/L$.
@@ -474,3 +474,21 @@ Golay--BAA constituent, one-bit route, and fixed-width inner each have
 linear ordinary and transposed circuits; thus both directions use
 $O(N_m)$ bit operations.
 \end{proof}
+
+\paragraph{Formal verification.}
+The Lean~4 development in \nolinkurl{research/lean/SpinCodes/UniformMixer}
+checks Theorem~\ref{thm:structured-spin-scalable}\repositorycite.
+The file \nolinkurl{ScalableCertified.lean} imports the verified numerical
+cover and proves \nolinkurl{scalable_minimum_distance_failure_tendsto}
+under the original setup law. In particular, the conclusion averages over
+the sampled outer, including the event that its spectrum fails the selection
+test. The theorem \nolinkurl{scalableRealizedCode_rate} gives exact rate
+$1/2$ for every realization.
+
+The file \nolinkurl{ScalableComplexity.lean} connects the gate count to
+the same encoder. Lean checks the forward circuit on every input and
+proves the transpose identity
+$\langle E_m(x),y\rangle=\langle x,E_m^\top(y)\rangle$ for every $x,y$.
+The gate bounds concern evaluation after setup. They exclude setup
+generation and memory traffic. The formalization does not verify the
+C++ implementation.

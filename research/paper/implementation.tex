@@ -36,22 +36,28 @@ CPU~15, and four setup seeds, each run twice in opposite seed order.
 Each process has five warmups, followed by $2001$ timed calls at
 $K\le2^{16}$ and $1001$, $301$, $101$, $31$, and $11$ at
 $K=2^{18},\ldots,2^{26}$. The entries are medians of eight process
-medians; every process median lies within $1\%$ of the entry. The
-last column divides the time by the $2K$ input records. Input is not
-restored between calls. $K\le2^{16}$ uses normal pages; the larger runs
-request huge pages for data and scratch, which the operating system may
-decline. Huge pages make no measurable difference at $K\le2^{18}$. All
-runs are serial.
+medians. Every process median lies within $1\%$ of the entry. The
+last column divides the time by the $2K$ input records. We run the
+benchmarks serially without restoring the input between calls. We use
+normal pages for $K\le2^{16}$ and request huge pages for data and scratch
+at larger sizes. The operating system may decline the request.
 
-Up to $K=2^{18}$ the data fits in the $32$\,MiB last-level cache, and
-both the inner route and the outer are compute-bound. From $K=2^{20}$
-the cost per record rises by about $1.6$--$1.9\times$, because both
-stages then stream from main memory. The route sends each region's
-packets to every group, so a group's outer input is complete only after
-the last region, and the two stages cannot be fused without changing the
-code. A data-movement skeleton with the same access pattern bounds the
-remaining headroom at $9$--$16\%$ for $K=2^{20},\ldots,2^{24}$.
-Appendix~\ref{app:implementation} gives the implementation scope.
+Each group receives one packet from each of the $64$ regions, so its
+input is complete only when its packet from the last region arrives.
+Our transposed encoder uses two passes. The first applies the inner
+transpose and routes packets into a scratch array. The second reads
+complete groups from that array and applies the outer transpose.
+At $K=2^{20}$ the scratch array alone occupies $32.5$\,MiB, just over
+the $32$\,MiB last-level cache available to the core. This is where the
+cost per input record jumps from $0.87$ to $1.36$\,ns.
+
+To measure the cost of moving the data, we repeated both passes with
+the same memory accesses and non-temporal stores but omitted the encoder
+arithmetic. At $K=2^{20},2^{22},2^{24}$, this reduced the sum of the
+two pass medians by $9\%$, $16\%$, and $13\%$, respectively.
+For example, at $K=2^{22}$ the time fell from $12.88$ to $10.78$\,ms.
+These results suggest that reducing memory traffic or improving locality
+offers more room for speedups at these sizes than tuning the arithmetic.
 
 The Silent OT measurements instantiate the bit-level design with a fixed
 BCH outer and the IMT inner. This BCH--IMT instantiation has

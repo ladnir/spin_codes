@@ -1,8 +1,18 @@
 # SpinCodes — Lean formalizations
 
-The [revised proof plan](REVISED_SPIN_PROOF_PLAN.md) is the working plan for
-Scalable and Turbo SPIN verification. It records the required audit of the
-completed Structured proof before each new component and tracks the open gates.
+## Current paper
+
+- **Turbo SPIN.** Follow the [certificate replay instructions](ladder_plans/README.md)
+  to regenerate and check a distance endpoint at any of the seven certified lengths.
+- **Scalable SPIN.** [ScalableCertified](SpinCodes/UniformMixer/ScalableCertified.lean)
+  imports the generated dense cover and states the native-length result for
+  the uniform-mixer construction.
+
+The [proof log](REVISED_SPIN_PROOF_PLAN.md) records the builds and their scope.
+The module notes below describe development in chronological order. References
+to unfinished work describe the state at that stage.
+
+## Development notes
 
 The public native theorem below verifies the earlier Structured SPIN
 construction. It does not verify the revised Scalable SPIN or finite Turbo
@@ -352,8 +362,6 @@ old blockwise checker to the production row masks, proves agreement on each
 input basis vector, and checks two 256-state blocks at opposite ends of the
 22-bit input range. The later quadratic proof supersedes this pilot and
 certifies the complete image spectrum.
-The final Scalable and Turbo distance theorems remain open. The older
-native theorem below does not verify those revised constructions.
 
 For Scalable SPIN, the fixed occupations and the entire growing sparse
 occupation range are checked. The new dense modules prove the exact
@@ -364,8 +372,10 @@ occupation-layer counts, and decay of the dense sum **conditional on**
 The [dense pilot](SpinCodes/UniformMixer/ScalableDensePilot.lean) checks a
 transfer witness and all four vertices of one rectangle, then proves that
 rectangle reaches the selected-outer rate interface without extra axioms.
-The full dense numerical box cover has not yet been imported and verified in
-Lean. The conditional dense theorem is not the paper's final distance theorem.
+The full cover supplies the remaining numerical hypothesis in
+[ScalableCertified](SpinCodes/UniformMixer/ScalableCertified.lean).
+
+## Earlier Structured SPIN result
 
 The native Structured SPIN distance and rate result is complete. Under the
 actual setup distribution, the probability that minimum distance is at most
@@ -415,8 +425,7 @@ and prints its statements and axiom dependencies.
 
 The new `UniformMixer` modules were checked with the pinned toolchain
 and cached dependency objects. Their final declarations report only
-`propext`, `Classical.choice`, and `Quot.sound`. A clean replay of the
-revised proof is still required after its remaining modules are complete.
+`propext`, `Classical.choice`, and `Quot.sound`.
 
 Bare `lake build` still selects the historical `SpinCodes` default target.
 That target and `scripts/check.sh` check the earlier abstract framework;

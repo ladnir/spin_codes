@@ -38,10 +38,21 @@ bounds the routed inner at three occupation scales, and checks the
 numerical inequalities with outward arithmetic.
 Turbo SPIN is a finite, binary half-rate construction. It uses
 short RS rows, randomized $32$-bit columns, a four-bit packet route, and
-a separately certified recursive inner. At every $K=2^{14},2^{16},\ldots,2^{26}$,
-its relative distance exceeds $0.10$ with more than $52$ bits of
-setup-failure margin, and Lean checks every one of these bounds. Turbo
-SPIN uses the same fixed $s=22$ inner map and update law as Scalable SPIN.
+the same fixed $s=22$ inner map and update law as Scalable SPIN.
+At each $K=2^{14},2^{16},\ldots,2^{26}$, its relative distance exceeds
+$0.10$ except with probability below $2^{-52}$ over ideal setup.
+
+\paragraph{Formal Verification.}
+We prove both constructions' rate and distance guarantees in Lean~4.
+The proofs start from the sampled encoders and their setup distributions.
+For Scalable SPIN, Lean checks the asymptotic probability bound and
+the numerical inequalities it requires. For every fixed setup, Lean
+also checks that one circuit computes the encoder and another computes
+its transpose, each with at most $272N$ Boolean gates.
+For Turbo SPIN, Lean proves injectivity and rate for every setup and
+checks the complete distance certificate at each of the seven lengths.
+Appendices~\ref{app:structured-scalable-certificate} and~\ref{app:turbo-proof}
+identify the formal statements and their scope.
 
 Both main constructions follow \eqref{eq:intro-spin-composition}. They use
 different outer codes and routing units to trade encoding cost against
@@ -55,8 +66,8 @@ distance. The encoder must spread their nonzero bits widely without dense
 matrix multiplication.
 First, the outer encodes short message blocks independently, so even a block
 with a single nonzero bit produces several nonzero bits.
-Next, the permutation spreads the bits of each encoded block across distinct
-regions.
+Next, the permutation sends each packet of an encoded block to a distinct
+region. A packet carries one bit in Scalable SPIN and four in Turbo SPIN.
 Finally, the inner processes this stream with a small running state.
 Cheap XOR updates let an input bit influence many later outputs, spreading
 local changes over a long codeword.
@@ -100,11 +111,25 @@ specifies the timing scope.
 As application evidence, we substitute Turbo SPIN into a Brakedown-style
 PCS~\cite{brakedown23} and integrate it into Flock~\cite{flock26}.
 Standalone commitment and one opening of $512$\,MiB take $274$\,ms on one
-core. Replacing Ligerito~\cite{ligerito25} within Flock improves throughput
-by $1.74$--$2.48\times$ at the measured workloads, with larger proofs and
-slower verification. Both backends receive the applicable shared
-optimizations. Sections~\ref{sec:spin-pcs} and~\ref{sec:spin-flock}
+core. In separate runs on the same host, Flock with SPIN--Brakedown
+achieves $1.74$--$2.48\times$ the prover throughput of Flock with
+Ligerito~\cite{ligerito25}, with larger proofs and slower verification.
+Sections~\ref{sec:spin-pcs} and~\ref{sec:spin-flock}
 state the security targets, what they exclude, and the comparison scope.
+
+\ifsubmission\else
+\paragraph{Changes from Version 1.}
+Version 2 introduces Turbo SPIN (Section~\ref{sec:turbo-spin}), with
+Lean proofs of its distance bounds at seven message lengths.
+We now use Turbo SPIN in the polynomial commitment and Flock experiments.
+The Silent OT results still use the BCH--IMT encoder from Version 1.
+For the asymptotic result, Scalable SPIN (Section~\ref{sec:structured-distance})
+replaces the random transvections of Version 1's Structured SPIN with
+independent, uniformly sampled invertible maps on the $22$-bit state.
+We retain the $11\%$ distance guarantee at native lengths and now verify
+the gate counts in Lean. We omit Version 1's extension to other lengths
+by zero padding.
+\fi
 
 \subsection{Related Work}
 

@@ -50,16 +50,17 @@ transcript; Appendix~\ref{app:pcs-details} specifies the order.
 Keeping the input packed, batching columns, and using table-based row
 combinations avoid expanding the full Boolean matrix into field elements.
 
-We condition once on the code having minimum distance above $N/10$, which
-Theorem~\ref{thm:turbo-spin} guarantees at $K=2^{16}$ and $2^{18}$ except with
-setup probability below $2^{-62.3}$ and $2^{-60.3}$; extending its binary
-generator to $\F_{2^{128}}$ preserves minimum distance.
+We condition once on the code having minimum distance above $N/10$.
+Under ideal random setup, Theorem~\ref{thm:turbo-spin} bounds the failure
+probabilities at $K=2^{16}$ and $2^{18}$ by $2^{-62.3}$ and $2^{-60.3}$,
+respectively. The standalone PCS and Flock benchmarks fix public seeds
+$1$ and $2$ for routing and coefficients. The theorem gives no distance
+guarantee for those particular seeds. Extending the binary generator to
+$\F_{2^{128}}$ preserves minimum distance.
 For $K=2^{16}$ or $2^{18}$, one testing fold and $2045$ column samples give
 fixed-matrix testing and evaluation error below $2^{-100}$
 \cite{diamondPosen24}. This conditional target excludes the one-time
 code-setup event and the commitment-extraction and Fiat--Shamir reductions.
-It is not a complete composed security theorem: the 100-bit target
-bounds only the testing term conditional on a good code.
 
 \begin{table}[!htbp]
 \centering
@@ -99,9 +100,10 @@ but its prover takes $4331$\,ms, about $15.8\times$ longer.
 
 These runs use one worker on the same Ryzen host, with boost disabled
 and a requested $4.5$\,GHz frequency. Each measured SPIN entry pools fourteen
-trials and each Ligerito entry ten, from two processes that each exclude one warmup. Setup and input preparation
-are excluded; Appendix~\ref{app:pcs-details} states the implementation-specific
-allocation and serialization boundaries and the Fast100/Slim100 parameters.
+trials and each Ligerito entry ten, from two processes that each exclude one
+warmup. We exclude setup and input preparation. Appendix~\ref{app:pcs-details}
+describes allocation and serialization for each implementation and gives the
+Fast100 and Slim100 parameters.
 
 The large SPIN proofs reflect this PCS's explicit folded messages.
 Blaze's generic code-switching framework~\cite{blaze25} permits a theoretical
@@ -125,7 +127,8 @@ composition with adaptive Flock claims still requires the extraction argument.
 
 For $16{,}384$ and $65{,}536$ BLAKE3-compression constraints, SPIN's measured
 prover times are $87$ and $328$\,ms, versus $215$ and $571$\,ms for Ligerito.
-These are $2.48\times$ and $1.74\times$ prover speedups.
+These $2.48\times$ and $1.74\times$ speedups compare complete integrations
+measured in separate runs on the same host.
 At the larger workload, SPIN's proof is $10.6$\,MiB and verification takes
 $39$\,ms, versus $0.4$\,MiB and $28$\,ms for Ligerito.
 The gain therefore trades communication and verification for prover speed.
@@ -136,7 +139,7 @@ commitment, and proving, but excludes setup, verification, and outer
 serialization.
 The checked relation is the committed batch's compression constraints;
 binding public hash inputs and outputs needs a separate wrapper.
-Appendix~\ref{app:flock-details} gives the full measured table, balanced
-serial timing protocol, phase breakdowns, and separately labeled Bolt
-projections. No Bolt--Flock implementation was benchmarked.
+Appendix~\ref{app:flock-details} gives the full results by phase and checks
+how the timing method affects the ratios. The Bolt--Flock entries are
+projections.
 \FloatBarrier

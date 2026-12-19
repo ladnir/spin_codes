@@ -4,16 +4,14 @@ The main text defines a regional SPIN encoder with packet width $p$, then
 specializes it to Scalable SPIN ($p=1$) for the asymptotic theorem and
 Turbo SPIN ($p=4$) for finite RS-packet certificates and fast transposed
 encoding.
-Its public binary encoder uses precomputed transposed encoding and has
-certificates at K=2^16, 2^18, and 2^20. The corresponding same-host
-public-API times are 0.099526, 0.461416, and 2.861814 ms; see
-[the RS8 profile](../../spin/RS8.md) for the complete timing protocol.
-The BCH--IMT certificates and comparison table are supporting appendices;
-the OT and PCS application measurements still use BCH--IMT. Turbo has a
-distinct finite proof appendix and is not covered by the Scalable SPIN
-asymptotic theorem.
+The [Turbo replay guide](../lean/ladder_plans/README.md) covers all seven
+certified message lengths from 2^14 to 2^26 in steps of two exponents.
+The [transpose campaign](data/turbo_s22_transpose_campaign.csv) supplies
+Table 2. The [November measurements](data/turbo_applications_20261117.json)
+use Turbo for the standalone PCS and Flock. Silent OT and the comparison
+with other transposed encoders use BCH–IMT.
 
-The updated half-rate encoder tables use the optimized precomputed campaign:
+The half-rate BCH–IMT tables use the optimized precomputed campaign:
 0.340, 1.460, and 9.289 ms for transposed encoding at K=2^16, 2^18, and 2^20.
 See [the performance ledger](PRECOMPUTED_PERFORMANCE.md) for source bindings,
 timing policy, and the standalone-library regression kept separate from this
@@ -34,10 +32,13 @@ SPIN–Brakedown section, and the optimized Flock comparison. See
 measurements, timing definitions, and the conditional security scope.
 Run `python -B research/paper/build_application_tables.py --check` from the repository
 root to check its tables without benchmarking.
+The generator hashes tracked JSON and Python inputs with LF line endings,
+including the local Flock receipt. Digests of external raw measurements
+retain the original file bytes.
 
 The asymptotic construction uses the shared Golay--BA-3 outer, the 39/4
-growth constant, and the same 64-bit, 22-state uniform-mixer inner as the
-larger Turbo profiles. Its 11% distance proof is in `structured_proof.tex`
+growth constant, and the same 64-bit, 22-bit-state uniform-mixer inner as
+Turbo. Its 11% distance proof is in `structured_proof.tex`
 and `structured_uniform_appendix.tex`. The earlier IMT asymptotic argument
 remains in `structured_imt_appendix.tex` as uncompiled research history.
 The [reproduction guide](../artifact/REPRODUCING.md#current-scalable-spin-theorem)
@@ -89,12 +90,14 @@ not been shortened to meet the length limits. The non-submission draft includes
 a table of contents after the abstract; submission mode omits it. The draft
 date was removed to use the conference front matter.
 
-The September 29 Flock refresh uses the integrated compact-layout implementation:
+The historical September 29 Flock measurements used the compact-layout implementation:
 94/351 ms for SPIN and 215/571 ms for Ligerito at 16k/65k compressions
 (2.29x/1.63x throughput). The two-process measurements, proof sizes and
 provenance are pinned in `data/flock_integrated_20260929.json` and imported
 into `data/application_results.json`. Its `historical_flock` entry preserves
-the preceding campaign. Regenerate with:
+the preceding campaign. The current table retains the September Ligerito
+rows and replaces the SPIN rows with the November Turbo measurements.
+To reimport the September data, run:
 
 ```powershell
 python -B research/paper/build_application_tables.py --flock-summary research/paper/data/flock_integrated_20260929.json

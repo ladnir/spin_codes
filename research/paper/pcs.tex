@@ -55,7 +55,7 @@ Expanding every bit to an extension-field element would erase much of
 SPIN's encoding advantage. We therefore keep the matrix packed and
 encode bounded groups of rows. The internal layout follows the input
 index mapping, avoiding a full-matrix bit transpose. Batched column
-processing and table-based row combinations processing reduce the data movement
+processing and table-based row combinations reduce the data movement
 and arithmetic around the encoder. Column hashing applies each BLAKE3
 compression block to every column in one sequential pass over the encoded
 matrix; the roots are standard BLAKE3. Workspaces are allocated before
@@ -90,8 +90,9 @@ computing the two row combinations.
 All measurements use one worker on the Ryzen 9 7950X, pinned to CPU~15,
 with a requested $4.5$\,GHz frequency and boost disabled. Each SPIN entry is
 the pooled median of fourteen trials from two processes, each excluding one
-warmup. Each process starts only after the host has been otherwise idle for
-one minute. For SPIN, setup, workspace allocation, outer serialization, and independent
+warmup. Each SPIN process starts after one minute during which no other
+process exceeded $25\%$ CPU usage. For SPIN, setup, workspace allocation,
+outer serialization, and independent
 evaluation for validation are outside the prover timer. Verification
 excludes decoding and workspace allocation. Every timed proof verifies.
 

@@ -73,7 +73,7 @@ certificate\repositorycite.
 
 \begin{table}[tb]
 \centering
-\caption{Online time in milliseconds for the batched transposed encoder.
+\caption{Online time in milliseconds for batched BCH--IMT transposed encoding.
 The rate-$1/2$ row uses the small-length variant at $K=2^{16}$;
 the other cells use IMT $(t,s)=(128,19)$ with their specified maps.
 A dash means that no certificate-matched timing is reported here.}
@@ -103,8 +103,8 @@ The Turbo SPIN transposed kernel uses the same public in-place encoder
 interface, with a separate RS-packet route and outer. Eight RS$[8,4]$
 rows are evaluated per group; field multiplication randomizes each
 $32$-bit column. The implementation reverses the $64$-region packet route
-and the inner before applying the transposed outer. It uses the exact
-$22$-state map at every length, matching the certified construction.
+and the inner before applying the transposed outer. At every length it
+uses the certified map with a $22$-bit state.
 The AVX-512/VBMI/GFNI kernel is selected at runtime;
 a scalar fallback and independent adjoint checks cover the same map.
 The online call allocates no memory. Table~\ref{tab:turbo-performance}
@@ -115,10 +115,9 @@ benchmark protocol are documented in the repository\repositorycite.
 \subsection{Ordinary Encoding}
 \label{sec:ordinary-encoding}
 
-The measured polynomial commitments use the BCH--IMT ordinary encoder:
-$K$ input blocks
-expand to $2K$ output blocks. We implement this direction for the same
-selected SPIN map and measure it separately. Each block again contains
+Table~\ref{tab:ordinary-encoding} compares ordinary and transposed encoding
+for BCH--IMT. Ordinary encoding expands $K$ input blocks to $2K$ output
+blocks. Each block contains
 $128$ parallel binary instances. These measurements include the outer
 encoder, routing, and inner recurrence, but no commitment or opening work.
 
@@ -132,7 +131,7 @@ implementation preserves the linear map.
 
 \begin{table}[tb]
 \centering
-\caption{Ordinary and transposed SPIN encoding, in milliseconds, for
+\caption{Ordinary and transposed BCH--IMT encoding, in milliseconds, for
 $128$ parallel binary instances. Setup is fully precomputed, input is
 preserved, and output is separate; neither direction includes PCS work.}
 \label{tab:ordinary-encoding}
@@ -168,11 +167,12 @@ builds; we do not rescale them using these encoder timings.
 
 We compare SPIN with BAA, introduced by Kolesnikov et al.\ at CRYPTO
 2026~\cite{KolesnikovEtAl2026BA}, and the newer chosen-block
-instantiations~\cite{cryptoeprint:2026/1903}. Chosen-block BAA revises
-BAA, including by reusing a spectrum-controlled outer constituent. Table~\ref{tab:transposed-comparison}
-includes both BAA variants. The other baselines are
-Expand--Convolute~\cite{RaghuramanRindalTanguy2023EC} and binary
-repeat--accumulate--accumulate (RAA)~\cite{blaze25}.
+instantiations~\cite{cryptoeprint:2026/1903}. Chosen-block BAA reuses a
+spectrum-controlled outer constituent.
+Table~\ref{tab:transposed-comparison} includes both variants.
+We also compare SPIN with Expand--\allowbreak Convolute~\cite{RaghuramanRindalTanguy2023EC}
+and binary repeat--\allowbreak accumulate--\allowbreak accumulate
+(RAA)~\cite{blaze25}.
 
 Every call evaluates a binary
 transposed encoder on $128$ parallel instances. No weighted extension-field
