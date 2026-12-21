@@ -1,0 +1,164 @@
+"""Check the v2 Turbo SPIN, Reed--Solomon and Silent OT tables without benchmarking."""
+
+import csv
+import hashlib
+import json
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean, median
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+
+
+def table(file, label):
+    text = (ROOT / file).read_text(encoding="utf-8")
+    body = text.split(r"\label{tab:" + label + "}", 1)[1].split(r"\bottomrule", 1)[0]
+    rows = {}
+    for line in body.split(r"\midrule", 1)[1].splitlines():
+        if "&" in line:
+            key, *cells = line.strip().removesuffix(r"\\").split("&")
+            rows[key.strip()] = [cell.strip() for cell in cells]
+    return rows
+
+
+def samples(filename):
+    with (DATA / filename).open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def power(e):
+    return "$2^{" + str(e) + "}$"
+
+
+def check_encoders():
+    times = table("implementation.tex", "turbo-performance")
+    bounds = table("turbo_spin.tex", "turbo-margins")
+    deviations = []
+    runs = defaultdict(list)
+    for row in samples("turbo_transpose_20261221.csv"):
+        runs[int(row["K"])].append(row)
+    assert len(times) == len(bounds) == len(runs) == 7
+    for e, calls in zip(range(14, 27, 2), [2001, 2001, 1001, 301, 101, 31, 11]):
+        k = 2**e
+        rows = runs[k]
+        assert len(rows) == 8 and all(int(r["calls"]) == calls for r in rows)
+        assert len({(r["seed"], r["checksum"]) for r in rows}) == 4
+        assert [r["seed"] for r in rows[:4]] == [r["seed"] for r in rows[4:][::-1]]
+        values = [float(r["median_us"]) for r in rows]
+        us = median(values)
+        deviations.extend(abs(x / us - 1) for x in values)
+        groups, distance, margin = (cell.strip("$") for cell in bounds[power(e)])
+        assert int(groups) == k // 128 and int(distance) == 2 * k // 10 + 1
+        places = 4 if e <= 18 else {20: 3, 22: 2, 24: 2, 26: 1}[e]
+        assert times[power(e)] == [margin, f"{us / 1000:.{places}f}", f"{us * 1000 / (2*k):.2f}"], e
+
+    assert f"{100 * max(deviations):.1f}\\%" in (ROOT / "implementation.tex").read_text(encoding="utf-8")
+    app = "implementation_appendix.tex"
+    paired = table(app, "ordinary-encoding")
+    comparison = table(app, "transposed-comparison")
+    baseline = (ROOT / "figures/transposed_comparison.tex").read_text(encoding="utf-8")
+    for name, cells in comparison.items():
+        if name != "Turbo SPIN":
+            assert " & ".join([name, *cells]) in baseline, name
+    modes = defaultdict(list)
+    for row in samples("turbo_comparison_20261221.csv"):
+        modes[row["mode"], int(row["K"])].append(float(row["median_us"]) / 1000)
+    assert len(modes) == 9 and all(len(v) == 3 for v in modes.values())
+    assert comparison["Turbo SPIN"][-3:] == [
+        f"{median(modes['tin', 2**e]):.3f}" for e in (16, 18, 20)]
+    fresh = json.loads((DATA / "turbo_forward_20261221.json").read_text(encoding="utf-8"))
+    for name in ("forward.cpp", "cmp_bench.cpp", "turbo_transpose_bench.cpp", "measure.sh"):
+        source = (ROOT / "bench" / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(source).hexdigest() == fresh["sha256"][name], name
+    medians = {}
+    for e in (16, 18, 20, 22):
+        rows = [r for r in fresh["runs"] if r["K"] == 2**e]
+        assert [r["process"] for r in rows] == [1, 2, 3]
+        assert len({r["fwd_checksum"] for r in rows}) == 1
+        for key in ("fwd_us", "tout_us", "tin_us"):
+            medians[e, key] = median(r[key] for r in rows) / 1000
+    for key, label in (("fwd_us", "Forward"), ("tout_us", "Transpose, separate"),
+                       ("tin_us", "Transpose, in place")):
+        assert paired[label] == [f"{medians[e, key]:.3f}" for e in (16, 18, 20, 22)], label
+
+    rs = json.loads((DATA / "forward_rs_k20.json").read_text(encoding="utf-8"))
+    assert rs["n"] == 2 * rs["k"] == 2**21 and rs["record_bits"] == 128
+    cases = rs["reed_solomon"]["cases"]
+    for case in cases.values():
+        assert abs(mean(r["median_ms"] for r in case["processes"]) - case["mean_of_medians_ms"]) < 1e-6
+    forward = table("implementation.tex", "forward-rs")
+    fast = medians[20, "fwd_us"]
+    ordinary = cases["ordinary_produced"]["mean_of_medians_ms"]
+    assert forward["Turbo SPIN"][0] == f"{fast:.3f}"
+    assert forward["Full-length RS"][0] == f"{ordinary:.2f}"
+    assert f"{ordinary / fast:.2f}" in (ROOT / "implementation.tex").read_text(encoding="utf-8")
+    for name, distance in (("Turbo SPIN", rs["n"] // 10 + 1),
+                           ("Full-length RS", rs["n"] - rs["k"] + 1)):
+        count = f"{distance:,}".replace(",", "{,}")
+        assert forward[name][1] == "$" + count + "$", name
+
+
+def check_ot():
+    data = json.loads((DATA / "libote_turbo_ot_20261221.json").read_text(encoding="utf-8"))
+    records = data["results"]
+    deviations = []
+    for key, record in records.items():
+        totals = record["process_totals_ms"]
+        ms = record["median_of_process_medians"]["total_ms"]
+        assert len(totals) == 3 and median(totals) == ms, key
+        deviations.extend(abs(t / ms - 1) for t in totals)
+    assert max(deviations) <= 0.055
+    assert r"5.5\%" in (ROOT / "applications_appendix.tex").read_text(encoding="utf-8")
+
+    def run(config, phase="total_ms", party="sender", digits=3):
+        x = records[config + "/" + party]["median_of_process_medians"][phase]
+        return f"{x:.{digits}f}"
+
+    app = "applications_appendix.tex"
+    sizes = table(app, "spin-ot-sizes")
+    wire = data["wire_bytes_per_batch"]
+    for e in (13, 14, 15, 16, 17, 18, 20):
+        rates = [run(f"{m}_nt_{e}", "million_ot_per_s", digits=1) for m in ("reg", "sta")]
+        counts = [f"{wire[m][str(e)]:,}".replace(",", "{,}") for m in ("regular", "stationary")]
+        assert sizes[power(e)] == rates + counts, e
+    paired = table(app, "spin-ot")
+    for e in (18, 20):
+        assert paired["$K=" + power(e)[1:]] == [run(f"reg_nt_paired_{e}", party=p) for p in ("sender", "receiver")]
+    for label, configs, phases in [
+        ("spin-regular-current", ["reg_nt_18", "reg_nt_20"],
+         ["expansion_ms", "compress_ms", "hash_ms", "total_ms", "million_ot_per_s"]),
+        ("spin-stationary-ot", ["sta_cached_18", "sta_nt_18"],
+         ["leaves_ms", "compress_refresh_ms", "hash_ms", "total_ms"]),
+    ]:
+        rows = table(app, label)
+        for row, phase in zip(rows.values(), phases, strict=True):
+            assert row == [run(c, phase, digits=1 if phase == "million_ot_per_s" else 3)
+                           for c in configs], (label, phase, row)
+
+
+def check_snapshot():
+    def receipt(name):
+        return json.loads((DATA / (name + "_20261221.json")).read_text(encoding="utf-8"))
+
+    controls = receipt("turbo_pcs_controls")
+    pin = receipt("turbo_forward")["spin_snapshot_sha256"]
+    assert len(bytes.fromhex(pin)) == 32 and controls["spin_snapshot_sha256"] == pin
+    for name in ("libote_turbo_ot", "turbo_applications"):
+        assert receipt(name)["sources"]["spin_snapshot_sha256"] == pin
+    patch = (ROOT / "bench/pcs_fresh.patch").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(patch).hexdigest() == controls["patch_sha256"]
+    prose = (ROOT / "pcs.tex").read_text(encoding="utf-8")
+    for shape, profile in (("square", "k16-w1"), ("rect", "k18-w1")):
+        rows = [controls["cases"][f"{shape}-{policy}"] for policy in ("streaming", "cached", "fresh")]
+        assert len({r["checksum"] for r in rows}) == 1
+        assert {r["proof_bytes"] for r in rows} == {receipt("turbo_applications")["pcs"][profile]["proof_bytes"]}
+        t = [f"${r['elapsed_ms']:.0f}$" for r in rows]
+        assert f"{t[0]}, {t[1]} and {t[2]}" in prose
+
+
+if __name__ == "__main__":
+    check_snapshot()
+    check_encoders()
+    check_ot()
+    print("Turbo, Reed--Solomon and Silent OT tables agree with the saved measurements.")

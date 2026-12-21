@@ -1,0 +1,37 @@
+--- a/cryptoTools/Common/Aligned.h
++++ b/cryptoTools/Common/Aligned.h
+@@ -5,6 +5,8 @@
+ #include <memory>
+ #include <new>
+ #include <utility>
++#include <cstdint>
++#include <stdexcept>
+ 
+ namespace osuCrypto
+ {
+@@ -298,6 +300,25 @@
+             }
+         }
+ 
++        // Reserve storage for an empty vector with stronger initial alignment.
++        // The allocator stores the malloc base immediately before the data
++        // for every alignment. A later capacity increase can lose this hint.
++        template<size_t A>
++        void reserveEmptyAligned(size_t n)
++        {
++            static_assert(A >= Alignment && A >= alignof(T) && A <= 1048576 && (A & (A - 1)) == 0);
++            if (size() != 0)
++                throw std::logic_error("expected an empty vector");
++            if (!n || (capacity() >= n && reinterpret_cast<std::uintptr_t>(data()) % A == 0))
++                return;
++            if (n > (size_t(-1) - A + 1 - sizeof(void*)) / sizeof(T))
++                throw std::bad_alloc();
++            auto p = AlignedAllocator<T, A>::allocate(n);
++            clear();
++            mSpan = span<T>(p, 0);
++            mCapacity = n;
++        }
++
+         void reserve(size_t n)
+         {
+             u64 s = this->size();

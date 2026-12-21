@@ -1,0 +1,291 @@
+--- a/libOTe/Tools/Spin/SpinBinary.h
++++ b/libOTe/Tools/Spin/SpinBinary.h
+@@ -1,5 +1,5 @@
+ #pragma once
+-#include "libOTe/Tools/Spin/SpinRandomOt.h"
++#include "libOTe/Tools/Spin/RegularTiles.h"
+ #include <limits>
+ 
+ #if defined(ENABLE_SILENTOT) && defined(ENABLE_SPIN) && defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512) && defined(ENABLE_BMI2)
+@@ -82,6 +82,7 @@
+     Peer peer;
+     u64 blocks;
+     bool stream=false;
++    bool first=true;
+     bool ready=true;
+ public:
+     BinarySession(const BinarySession&)=delete;
+@@ -116,6 +117,19 @@
+         ready=false;
+         const u64 k=peer.mRequestNumOts;
+         const bool stationary=peer.mNoiseDist==SdNoiseDistribution::Stationary;
++        // Regular SPIN uses one fixed full plan, including the first batch.
++        if(first && !stationary) {
++            const u8 local=spin::PreparedEncoder::supports_full_stream(k) &&
++                detail::RegularTiles::supported(peer);
++            co_await socket.send(u8(local));
++            // The buffered offer travels while we build the fixed encoder.
++            SpinCode::prepare(peer.mSpin,k,peer.mCodeSeed,peer.mNoiseDist);
++            u8 remote=0;
++            co_await socket.recv(remote);
++            if(remote>1) throw std::runtime_error("unknown regular layout");
++            stream=bool(remote) && local;
++            first=false;
++        }
+         // The stationary base extension keeps its delta, with fresh VOLEs
+         // each batch. Regular noise accepts a new delta on every call.
+         if constexpr(Sender) {
+@@ -125,10 +139,9 @@
+         detail::BinaryHash<Sender,Triple> hash{dst,ZeroBlock};
+         if constexpr(Sender) hash.delta=*peer.mDelta;
+         if(stream) {
+-            // Layout 1 fixes the reverse order and 24 corrections per frame.
+-            co_await detail::run(peer,hash,socket,Schedule{16,24,16384});
++            if(stationary) co_await detail::run(peer,hash,socket,Schedule{16,24,16384});
++            else co_await detail::RegularTiles::run(peer,hash,rng,socket);
+         } else {
+-            const bool first=stationary && !std::get<1>(peer.mGenVar).mExpanded;
+             if constexpr(Sender)
+                 co_await peer.silentSendInplace(peer.mDelta,k,rng,socket);
+             else
+@@ -155,6 +168,7 @@
+                 co_await socket.recv(remote);
+                 if(remote>1) throw std::runtime_error("unknown binary OT layout");
+                 stream=local && remote;
++                first=false;
+             }
+             co_await socket.flush();
+         }
+--- a/libOTe/Tools/Pprf/RegularPprf.h
++++ b/libOTe/Tools/Pprf/RegularPprf.h
+@@ -20,6 +20,7 @@
+ 
+ namespace osuCrypto
+ {
++	namespace spin_ot::detail { struct RegularTiles; }
+ 
+ #define REGULAR_PPRF_SIMD8(VAR, STATEMENT) do { \
+ 	{ constexpr u64 VAR = 0; STATEMENT; } \
+@@ -795,6 +796,7 @@
+ 		typename CoeffCtx = DefaultCoeffCtx<F>
+ 	>
+ 	class RegularPprfSender : public PprfSender<F, CoeffCtx> {
++		friend struct spin_ot::detail::RegularTiles;
+ 	public:
+ 
+ 		// the number of leaves in a single tree.
+@@ -1091,6 +1093,7 @@
+ 			}
+ 		}
+ 
++		template<bool Tile=false>
+ 		OC_NOINLINE void expandPhysicalEight(block seed, u64 firstTree, bool program,
+ 			span<span<AlignedArray<block, 8>>> levels, VecF& output, VecF& callbackLeaves,
+ 			span<std::array<block, 2>> encSums, span<u8> leafMsgs, CoeffCtx& ctx)
+@@ -1104,13 +1107,13 @@
+ 			expandTopLevel<2>(firstTree, quads, tops, encSums);
+ 			const u64 sumsPerTree = mDepth - 1, bytesPerTree = leafMsgs.size() / 8;
+ 			for (u64 t = 0; t < 8; ++t)
+-				expandFromTop<PprfOutputFormat::ByPhysicalIndex>(tops + 8 * t, firstTree + t,
++				expandFromTop<PprfOutputFormat::ByPhysicalIndex,Tile>(tops + 8 * t, firstTree + t,
+ 					program, levels, output, callbackLeaves,
+ 					encSums.subspan(t * sumsPerTree + 3, sumsPerTree - 3),
+ 					leafMsgs.subspan(t * bytesPerTree, bytesPerTree), ctx);
+ 		}
+ 
+-		template<PprfOutputFormat Format>
++		template<PprfOutputFormat Format,bool Tile=false>
+ 		OC_NOINLINE void expandFromTop(const block* current, u64 treeIdx, bool programPuncturedPoint,
+ 			span<span<AlignedArray<block, 8>>> levels, VecF& output, VecF& callbackLeaves,
+ 			span<std::array<block, 2>> encSums, span<u8> leafMsgs, CoeffCtx& ctx)
+@@ -1168,13 +1171,14 @@
+ 			const auto subtreeDomain = mDepth > 3 ? padded / 8 : padded;
+ 			u64 nativeLeaf = 0;
+ 
++			const u64 row=Tile ? (treeIdx & 7) : treeIdx;
+ 			auto storeLeaf = [&](u64 logicalLeaf, u64 physicalLeaf, const F& value) {
+ 				if constexpr (Format == PprfOutputFormat::ByLeafIndex)
+ 					ctx.copy(output[logicalLeaf * mPntCount + treeIdx], value);
+ 				else if constexpr (Format == PprfOutputFormat::ByTreeIndex)
+ 					ctx.copy(output[treeIdx * mDomain + logicalLeaf], value);
+ 				else if constexpr (Format == PprfOutputFormat::ByPhysicalIndex)
+-					ctx.copy(output[treeIdx * mDomain + physicalLeaf], value);
++					ctx.copy(output[row * mDomain + physicalLeaf], value);
+ 				else
+ 					ctx.copy(callbackLeaves[physicalLeaf], value);
+ 			};
+@@ -1208,7 +1212,7 @@
+ 					{
+ 						// Reuse the public broadcast schedules across sender trees.
+ 						nativeLeaf = pprf::hashPhysicalBlockLeaves<true>(parents, mDomain,
+-							output.begin() + treeIdx * mDomain, leafSums, ctx);
++							output.begin() + row * mDomain, leafSums, ctx);
+ 						return;
+ 					}
+ 					alignas(64) std::array<block, 8> hashed;
+@@ -1238,7 +1242,7 @@
+ 					{
+ 						block* dest;
+ 						if constexpr (Format == PprfOutputFormat::ByPhysicalIndex)
+-							dest = output.data() + treeIdx * mDomain;
++							dest = output.data() + row * mDomain;
+ 						else
+ 							dest = callbackLeaves.data();
+ 
+@@ -1246,7 +1250,7 @@
+ 						block rightAccumulator = ZeroBlock;
+ #ifdef OC_ENABLE_VAES
+ 						const auto sums = pprfVaes::fullLeafLevel(parents, dest,
+-							mStreamLeaves && Format == PprfOutputFormat::ByPhysicalIndex);
++							!Tile && mStreamLeaves && Format == PprfOutputFormat::ByPhysicalIndex);
+ 						leftAccumulator ^= sums[0];
+ 						rightAccumulator ^= sums[1];
+ 						nativeLeaf += 16 * parents.size();
+@@ -1626,7 +1630,7 @@
+ 			mPntCount = 0;
+ 		}
+ 
+-		template<PprfOutputFormat Format, bool ClearLow = false>
++		template<PprfOutputFormat Format, bool ClearLow = false, bool Tile=false>
+ 		void expandOne(
+ 			u64 treeIdx,
+ 			bool programPuncturedPoint,
+@@ -1763,6 +1767,7 @@
+ 			const auto subtreeDomain = mDepth > 3 ? padded / 8 : padded;
+ 			u64 nativeLeaf = 0;
+ 
++			const u64 row=Tile ? (treeIdx & 7) : treeIdx;
+ 			auto storeLeaf = [&](u64 logicalLeaf, u64 physicalLeaf, const F& value) {
+ 				if constexpr (Format == PprfOutputFormat::ByLeafIndex)
+ 					ctx.copy(output[logicalLeaf * mPntCount + treeIdx], value);
+@@ -1772,9 +1777,9 @@
+ 					{
+ 					// Reconstructed siblings overwrite the vector stores.
+ 					if constexpr (ClearLow)
+-						output[treeIdx * mDomain + physicalLeaf] = value & (AllOneBlock ^ OneBlock);
++						output[row * mDomain + physicalLeaf] = value & (AllOneBlock ^ OneBlock);
+ 					else
+-						ctx.copy(output[treeIdx * mDomain + physicalLeaf], value);
++						ctx.copy(output[row * mDomain + physicalLeaf], value);
+ 				}
+ 				else
+ 					ctx.copy(callbackLeaves[physicalLeaf], value);
+@@ -1808,7 +1813,7 @@
+ 					if constexpr (std::is_same_v<F, block> && Format == PprfOutputFormat::ByPhysicalIndex)
+ 					{
+ 						nativeLeaf = pprf::hashPhysicalBlockLeaves(parents, mDomain,
+-							output.begin() + treeIdx * mDomain, leafSums, ctx);
++							output.begin() + row * mDomain, leafSums, ctx);
+ 						return;
+ 					}
+ 					std::array<block, 8> hashed;
+@@ -1838,7 +1843,7 @@
+ 					{
+ 						block* dest;
+ 						if constexpr (Format == PprfOutputFormat::ByPhysicalIndex)
+-							dest = output.data() + treeIdx * mDomain;
++							dest = output.data() + row * mDomain;
+ 						else
+ 							dest = callbackLeaves.data();
+ 
+diff --git a/libOTe/Tools/Spin/RegularTiles.h b/libOTe/Tools/Spin/RegularTiles.h
+new file mode 100644
+--- /dev/null
++++ b/libOTe/Tools/Spin/RegularTiles.h
+@@ -0,0 +1,96 @@
++#pragma once
++#include "libOTe/Tools/Spin/SpinRandomOt.h"
++
++#if defined(ENABLE_SILENTOT) && defined(ENABLE_SPIN) && defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512) && defined(ENABLE_BMI2)
++namespace osuCrypto::spin_ot::detail {
++
++// The regular producer keeps tree numbers, base OT indices and wire order.
++// Only the leaf destination wraps at the end of each eight-tree group.
++struct RegularTiles {
++    template<class Peer>
++    static bool supported(const Peer& p) {
++        if(p.mNoiseDist!=SdNoiseDistribution::Regular || p.mGenVar.index()!=0 ||
++           p.mPprfFormat!=PprfOutputFormat::ByPhysicalIndex ||
++           p.mNoiseVecSize!=2*p.mRequestNumOts || !p.mNumPartitions ||
++           p.mNumPartitions%8 || p.mSizePer<16 || p.mSizePer>p.mNoiseVecSize/p.mNumPartitions)
++            return false;
++        const auto& g=std::get<0>(p.mGenVar);
++        return g.mEagerSend && g.mDepth>3 && g.mDomain==p.mSizePer && g.mPntCount==p.mNumPartitions;
++    }
++
++    template<class G,class V,class Levels>
++    static OC_NOINLINE void receive(G& g,V& tile,V& unused,Levels& levels,
++        span<std::array<block,2>> sums,span<u8> leaves,const std::vector<u64>& points,
++        u64 first,CoeffCtxGF2& ctx) {
++        const u64 width=g.mDomain;
++        const bool compact=width!=pprf::paddedDomain(width);
++        for(u64 j=0;j<8;++j) {
++            const auto point=points[first+j];
++            g.template expandOne<PprfOutputFormat::ByPhysicalIndex,true,true>(
++                first+j,true,levels,tile,unused,sums.subspan(j*(g.mDepth-1),g.mDepth-1),
++                leaves.subspan(64*j,64),point,ctx,false);
++            auto* row=tile.data()+j*width;
++            // Full leaf stores already clear the choice lane. Compact
++            // trees use the generic store kernel, so clear it while hot.
++            if(compact)
++                for(u64 i=0;i<width;++i) row[i]&=AllOneBlock^OneBlock;
++            row[pprf::physicalLeafIndex(width,point)]|=OneBlock;
++        }
++    }
++
++    template<class Peer,class Hash>
++    static task<> run(Peer& peer,Hash hash,PRNG& rng,Socket& socket) {
++        constexpr bool sender=std::is_same_v<Peer,SilentOtExtSender>;
++        if(!supported(peer) || peer.mDebug || peer.mSecurityType!=SilentSecType::SemiHonest ||
++           !peer.hasBaseCors() || hash.count()!=peer.mRequestNumOts)
++            throw std::logic_error("invalid regular binary session");
++        auto& g=std::get<0>(peer.mGenVar);
++        const auto width=peer.mSizePer;
++        const auto pad=peer.mNoiseVecSize-width*peer.mNumPartitions;
++        auto& tile=[&]() -> AlignedUnVector<block>& {
++            if constexpr(sender) return peer.mB;
++            else return peer.mA;
++        }();
++        tile.resize(std::max<u64>(8*width+pad,16384));
++        CoeffCtxGF2 ctx;
++        AlignedUnVector<block> unused;
++        std::vector<span<AlignedArray<block,8>>> levels;
++        pprf::allocateExpandTree(pprf::paddedDomain(width)/16,g.mTempBuffer,levels);
++        std::vector<u64> points;
++        block seed=ZeroBlock;
++        if constexpr(sender) {
++            seed=rng.get<block>();
++            g.setValue(span<const block>(&hash.delta,1));
++        } else points=g.getPoints(PprfOutputFormat::ByTreeIndex);
++
++        Batch<Peer> batch{peer};
++        auto stream=peer.mSpin->reverseStream();
++        std::vector<u8> frame;
++        span<std::array<block,2>> sums;
++        span<u8> leaves;
++        for(u64 first=0;first<peer.mNumPartitions;first+=8) {
++            pprf::allocateExpandBuffer<block>(g.mDepth-1,8,true,frame,sums,leaves,ctx);
++            if constexpr(sender) {
++                g.template expandPhysicalEight<true>(seed,first,true,levels,tile,unused,sums,leaves,ctx);
++                if(first+8==peer.mNumPartitions) co_await socket.send(frame);
++                else co_await socket.send(std::move(frame));
++            } else {
++                co_await socket.recv(frame);
++                receive(g,tile,unused,levels,sums,leaves,points,first,ctx);
++            }
++            auto n=8*width;
++            if(first+8==peer.mNumPartitions) {
++                std::fill_n(tile.data()+n,pad,ZeroBlock);
++                n+=pad;
++            }
++            stream.push(std::span<const block>(tile.data(),n));
++        }
++        g.mBaseOTs={};
++        stream.finish(std::span<block>(tile.data(),16384),hash);
++        tile.resize(0);
++        co_await socket.flush();
++        batch.complete=true;
++    }
++};
++} // namespace osuCrypto::spin_ot::detail
++#endif

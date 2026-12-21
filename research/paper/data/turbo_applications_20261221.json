@@ -1,0 +1,89 @@
+{
+  "campaign": "turbo-paper-20261221",
+  "host": "Peach, Ryzen 9 7950X, CPU 15, userspace governor, boost disabled, 4.5 GHz cap",
+  "sources": {
+    "hypercat": "d45fee6426ba6da4def8ed3241e4d5cb61ed64f4",
+    "flock_optimized": "375ec837db9facf81f348002286e107347fc7727",
+    "spin_snapshot_sha256": "229b1c782a58df8597908cd37a2c22427b83f535311373aade0471daa0cc5aa4",
+    "pcs_binary_sha256": "32aebee50eb671a842aeff09b1d1334242937247d0a44b4c2e0d33006277a7f0",
+    "flock_binary_sha256": "2eb53090db52eb1add56103439392988c2f7e46662438860bd5d577b18b5742a",
+    "toolchain": [
+      "rustc 1.96.0 (ac68faa20 2026-05-25)",
+      "Ubuntu clang version 21.1.8 (++20251212115320+2078da43e25a-1~exp1~20251212115344.67)"
+    ]
+  },
+  "method": {
+    "pcs": "spin_pipeline --method baseline (BLAKE3-256, block-major sweep), one lane, pcs-profile; two processes in alternating case order, each 7 measured trials after one excluded warmup; pooled median of 14. Every proof verified.",
+    "flock": "hypercat-flock spin (two lanes, independent binary testing fold per opening, legacy query sampler); two processes per workload, each 9 measured proofs after one excluded warmup; pooled median of 18. Every proof verified.",
+    "gating": "One quiet minute before the serial PCS and Flock suite. No unrelated process above 25% CPU in the samples taken during the suite."
+  },
+  "pcs": {
+    "k16-w1": {
+      "case": "square",
+      "samples": 14,
+      "total_ms": 383.378843,
+      "commit_ms": 308.619696,
+      "open_ms": 74.562836,
+      "verify_ms": 13.752162,
+      "encoding_ms": 179.5057665,
+      "leaf_ms": 128.1155455,
+      "parent_ms": 1.04437,
+      "random_folds_ms": 64.0814315,
+      "query_openings_ms": 9.178375,
+      "proof_bytes": 19080120,
+      "queries": 2045,
+      "leaves": 131072
+    },
+    "k18-w1": {
+      "case": "rect",
+      "samples": 14,
+      "total_ms": 387.954088,
+      "commit_ms": 315.5988045,
+      "open_ms": 72.482501,
+      "verify_ms": 9.1209035,
+      "encoding_ms": 185.3219435,
+      "leaf_ms": 125.96529,
+      "parent_ms": 4.297881,
+      "random_folds_ms": 65.382106,
+      "query_openings_ms": 3.800678,
+      "proof_bytes": 13039608,
+      "queries": 2045,
+      "leaves": 524288
+    }
+  },
+  "flock": {
+    "14": {
+      "total_ms": 86.93830750000001,
+      "verify_ms": 33.7025045,
+      "witness_ms": 14.5553665,
+      "commit_ms": 12.143558,
+      "zerocheck_ms": 40.1782735,
+      "lincheck_ms": 6.5596745,
+      "open_ms": 13.329657999999998,
+      "compressions": 16384,
+      "proof_bytes": 6491860,
+      "samples": 18,
+      "september_rule_ms": 86.5891625
+    },
+    "16": {
+      "total_ms": 329.300768,
+      "verify_ms": 38.8588935,
+      "witness_ms": 58.8256865,
+      "commit_ms": 52.297686,
+      "zerocheck_ms": 159.06791850000002,
+      "lincheck_ms": 23.597999,
+      "open_ms": 35.543247,
+      "compressions": 65536,
+      "proof_bytes": 11073044,
+      "samples": 18,
+      "september_rule_ms": 329.23240275
+    }
+  },
+  "raw_sha256": {
+    "final.out": "1f20379fb402cde0b6e8fee47f7aee1479d870a10265747b5e67faa3d6d7a75f",
+    "flock-14-p1.csv": "b73d8f390b4cf0eacee3d3d1ad56d4a615c546ced7d55c09b017fff6663f1709",
+    "flock-14-p2.csv": "c5e082fe60e7690e9f3b2e79fc5642353d6b4fef242af74268103eb7ac96caa8",
+    "flock-16-p1.csv": "7fb49296b7525a42f3d6bc16ece2b3bb09a69047b59f36e712b67e1a174616d9",
+    "flock-16-p2.csv": "6a65ad87a426c9e1f78ab6f41911e094f708187aa7b4c8df8bf2e7ca4c9c07f3"
+  }
+}

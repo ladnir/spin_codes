@@ -1,0 +1,167 @@
+{
+  "campaign": "December 18, 2026 (US Pacific), Turbo SPIN matched forward/transpose",
+  "host": "Peach Ryzen 9 7950X CPU 15, boost disabled, userspace governor, 4500000 kHz cap",
+  "build": "GCC 15.2.0, Release, SPIN_TUNE=znver4, AVX-512, forward.patch on 79d45b7feeabe4d9a8a0df3e6613665ed17fc8cf",
+  "method": "3 serial processes per size and mode, 3 warmups then 101 calls per process. Setup is separately timed once per info process. See bench/run_forward.sh.",
+  "raw_log_sha256": "be75065469db218429a1c5c3449b0be6dd07f936b146c2c42bf683bcc0eac854",
+  "sha256": {
+    "forward.cpp": "a71fa6ed0c4490cedc96dcbc1b46d04302c7f03068acedcd76131e1475ec7b29",
+    "forward.patch": "92d1a1a9fca225ba70e74ae0be731a82cb4f8f6c77a15408f31fde2d99f08181",
+    "run_forward.sh": "b91b2bb7aebc57b27a0333842b585dc7056ae4817b67f54e6e4068769a241c5f",
+    "forward": "93157850c16c2bed16438c1c9bca8c75e8d3aea136fd41ffaef8de2b4d5ca665",
+    "build/libspin.a": "a0ae3ad55abc3e57deb7fe8f9d5d2937e821d47887601a006238d2310af95c7f"
+  },
+  "reference_checks": [
+    "turbo,65536,check,reference_ok=3 seeds,2 policies",
+    "turbo,262144,check,reference_ok=3 seeds,2 policies",
+    "turbo,262272,check,reference_ok=3 seeds,2 policies",
+    "turbo,1048576,check,reference_ok=3 seeds,2 policies",
+    "turbo,4194304,check,reference_ok=3 seeds,2 policies"
+  ],
+  "runs": [
+    {
+      "K": 65536,
+      "process": 1,
+      "setup_ms": 0.8717,
+      "setup_MiB": 1.0352,
+      "workspace_MiB": 2.0312,
+      "io_MiB": 3.0,
+      "tout_us": 110.556,
+      "tin_us": 110.306,
+      "fwd_us": 133.499,
+      "fwd_checksum": "4ea4f77d023c60a8"
+    },
+    {
+      "K": 65536,
+      "process": 2,
+      "setup_ms": 0.8292,
+      "setup_MiB": 1.0352,
+      "workspace_MiB": 2.0312,
+      "io_MiB": 3.0,
+      "tout_us": 110.166,
+      "tin_us": 110.416,
+      "fwd_us": 134.37,
+      "fwd_checksum": "4ea4f77d023c60a8"
+    },
+    {
+      "K": 65536,
+      "process": 3,
+      "setup_ms": 0.8355,
+      "setup_MiB": 1.0352,
+      "workspace_MiB": 2.0312,
+      "io_MiB": 3.0,
+      "tout_us": 109.885,
+      "tin_us": 110.306,
+      "fwd_us": 133.93,
+      "fwd_checksum": "4ea4f77d023c60a8"
+    },
+    {
+      "K": 262144,
+      "process": 1,
+      "setup_ms": 3.0738,
+      "setup_MiB": 4.1406,
+      "workspace_MiB": 8.125,
+      "io_MiB": 12.0,
+      "tout_us": 462.614,
+      "tin_us": 450.12,
+      "fwd_us": 537.323,
+      "fwd_checksum": "73d3f5d4bcf779d1"
+    },
+    {
+      "K": 262144,
+      "process": 2,
+      "setup_ms": 3.1766,
+      "setup_MiB": 4.1406,
+      "workspace_MiB": 8.125,
+      "io_MiB": 12.0,
+      "tout_us": 451.634,
+      "tin_us": 444.179,
+      "fwd_us": 536.592,
+      "fwd_checksum": "73d3f5d4bcf779d1"
+    },
+    {
+      "K": 262144,
+      "process": 3,
+      "setup_ms": 3.1511,
+      "setup_MiB": 4.1406,
+      "workspace_MiB": 8.125,
+      "io_MiB": 12.0,
+      "tout_us": 460.56,
+      "tin_us": 446.734,
+      "fwd_us": 538.536,
+      "fwd_checksum": "73d3f5d4bcf779d1"
+    },
+    {
+      "K": 1048576,
+      "process": 1,
+      "setup_ms": 13.9072,
+      "setup_MiB": 18.5625,
+      "workspace_MiB": 34.0,
+      "io_MiB": 48.0,
+      "tout_us": 3008.077,
+      "tin_us": 2837.608,
+      "fwd_us": 3102.763,
+      "fwd_checksum": "1f38b8cb9042ecb1"
+    },
+    {
+      "K": 1048576,
+      "process": 2,
+      "setup_ms": 14.7723,
+      "setup_MiB": 18.5625,
+      "workspace_MiB": 34.0,
+      "io_MiB": 48.0,
+      "tout_us": 3011.403,
+      "tin_us": 2843.028,
+      "fwd_us": 3094.468,
+      "fwd_checksum": "1f38b8cb9042ecb1"
+    },
+    {
+      "K": 1048576,
+      "process": 3,
+      "setup_ms": 14.9444,
+      "setup_MiB": 18.5625,
+      "workspace_MiB": 34.0,
+      "io_MiB": 48.0,
+      "tout_us": 3003.889,
+      "tin_us": 2841.986,
+      "fwd_us": 3078.177,
+      "fwd_checksum": "1f38b8cb9042ecb1"
+    },
+    {
+      "K": 4194304,
+      "process": 1,
+      "setup_ms": 61.3832,
+      "setup_MiB": 74.25,
+      "workspace_MiB": 130.0,
+      "io_MiB": 192.0,
+      "tout_us": 12794.109,
+      "tin_us": 12813.225,
+      "fwd_us": 13158.108,
+      "fwd_checksum": "bcfc37c8aadc133c"
+    },
+    {
+      "K": 4194304,
+      "process": 2,
+      "setup_ms": 61.847,
+      "setup_MiB": 74.25,
+      "workspace_MiB": 130.0,
+      "io_MiB": 192.0,
+      "tout_us": 12792.296,
+      "tin_us": 12814.137,
+      "fwd_us": 13155.193,
+      "fwd_checksum": "bcfc37c8aadc133c"
+    },
+    {
+      "K": 4194304,
+      "process": 3,
+      "setup_ms": 62.0202,
+      "setup_MiB": 74.25,
+      "workspace_MiB": 130.0,
+      "io_MiB": 192.0,
+      "tout_us": 12837.96,
+      "tin_us": 12831.188,
+      "fwd_us": 13157.467,
+      "fwd_checksum": "bcfc37c8aadc133c"
+    }
+  ]
+}

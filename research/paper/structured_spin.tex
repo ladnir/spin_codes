@@ -14,7 +14,8 @@ and~\ref{sec:turbo-spin} fix them for the two distance guarantees.
 
 Choose $L$ outer groups, each with $k$ input bits and $b$ output bits.
 Split each output into packets of $p\mid b$ bits. The inner processes
-$t$ bits per step and holds $s$ state bits. Require $t\mid pL$, so a
+$t$ bits per step and holds $s$ state bits. Both Scalable and Turbo SPIN fix $t=64$ and $s=22$,
+independently of $N$. Require $t\mid pL$, so a
 region contains whole steps. Put
 \begin{equation}
  B:=b/p,\qquad K:=Lk,\qquad N:=Lb,\qquad
@@ -125,7 +126,9 @@ fixed pair $A,C$. The two main instantiations use $C=A^\top$ and
 independent uniform invertible $M_i$. Their choices of $A$ are given
 with their distance claims.
 
-The transpose processes input groups $U_i\in\F_2^t$ in reverse order.
+For the forward map $I(X)=Y$, the transpose takes a new input $U$
+and returns $V=I^\top(U)$, so $\langle Y,U\rangle=\langle X,V\rangle$.
+It processes the groups $U_i\in\F_2^t$ in reverse order.
 Starting from $r_R=0\in\F_2^s$, it emits
 \begin{equation}
  V_i=U_i+C^\top r_{i+1},\qquad
@@ -155,7 +158,9 @@ from every output sequence.
 For admissible parameters and a setup sampled as specified above,
 Regional SPIN is the linear map in \eqref{eq:structured-dataflow}, from
 $\F_2^{K}$ to $\F_2^{N}$. A family of parameter choices indexed by $m$
-gives maps $E_m:\F_2^{K_m}\to\F_2^{N_m}$.
+gives maps $E_m:\F_2^{K_m}\to\F_2^{N_m}$. The integer $m$ indexes
+the lengths in the family. For example, Scalable SPIN takes $L_m=128m$
+outer groups and chooses their size as a function of $m$.
 \end{definition}
 
 Every realized local map is injective. The outer direct sum is therefore
@@ -166,6 +171,10 @@ every realized encoder is injective and has rate
   \frac{K_m}{N_m}=\frac{k_m}{b_m}.
   \label{eq:structured-spin-rate}
 \end{equation}
+Thus changing the local rate changes the global rate. The distance
+analysis depends on the new outer spectrum and group dimensions. Our
+two main constructions fix $k/b=1/2$.
+
 A distance bound additionally requires outer-class multiplicities and
 conditional route--inner failure envelopes as inputs to
 Theorem~\ref{thm:class-first-moment}. Lemma~\ref{lem:packet-route-symmetry}
@@ -173,5 +182,4 @@ gives an exact class map through the packet multiset of each group;
 the proofs may retain these classes or bound unions of them. Scalable SPIN
 uses bit-level row weights and an asymptotic envelope. Turbo SPIN retains
 packet information for sparse occupations and uses a pointwise outer
-comparison for larger ones. The supporting BCH--IMT certificates in
-Appendix~\ref{sec:finite-certificates} concern the Silent OT backend.
+comparison for larger ones.

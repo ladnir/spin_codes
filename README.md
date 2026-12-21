@@ -7,8 +7,9 @@ research live alongside it and are not build dependencies.
 SPIN 0.4 implements Turbo SPIN with forward and transposed encoding.
 See the [paper](research/paper/README.md) and the
 [Turbo certificate replay guide](research/lean/ladder_plans/README.md).
-The paper's Silent OT results use the earlier BCH–IMT encoder, which
-is available in [the pre-0.4 tree](https://github.com/ladnir/spin_codes/tree/584a7fb6/spin).
+The paper uses Turbo SPIN for regular-noise Silent OT, polynomial
+commitments and Flock. [Benchmark records](research/paper/TURBO_PERFORMANCE.md)
+cover the standalone encoders and both Silent OT modes.
 
 ## Build the library
 

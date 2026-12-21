@@ -6,32 +6,32 @@ Turbo SPIN ($p=4$) for finite RS-packet certificates and fast transposed
 encoding.
 The [Turbo replay guide](../lean/ladder_plans/README.md) covers all seven
 certified message lengths from 2^14 to 2^26 in steps of two exponents.
-The [transpose campaign](data/turbo_s22_transpose_campaign.csv) supplies
-Table 2. The [November measurements](data/turbo_applications_20261117.json)
-use Turbo for the standalone PCS and Flock. Silent OT and the comparison
-with other transposed encoders use BCH–IMT.
 
-The half-rate BCH–IMT tables use the optimized precomputed campaign:
-0.340, 1.460, and 9.289 ms for transposed encoding at K=2^16, 2^18, and 2^20.
-See [the performance ledger](PRECOMPUTED_PERFORMANCE.md) for source bindings,
-timing policy, and the standalone-library regression kept separate from this
-update. The K=2^16 row uses the additional (64,12,2) inner, described informally;
-the original one-round certificate ladder is unchanged. Quarter-rate and standalone PCS timings are unchanged by that encoder update. The lead regular-noise Silent OT result is
-2.944 ms per sender batch at K=2^18 (89.0 million hashed OTs/s), using the full
-precomputed code. See [the regular-noise timing ledger](REGULAR_OT_PERFORMANCE.md).
-The stationary heuristic-refresh comparison remains separate at 84.5 million
-OTs/s; see [its timing ledger](STATIONARY_OT_PERFORMANCE.md).
-`precomputed_results.py` authenticates
-the six new forward/transpose cells from retained local measurements.
+## Version 2 measurements
 
-Unless stated otherwise, run commands from the repository root.
+[Turbo performance and reproduction notes](TURBO_PERFORMANCE.md) describe
+the December 21 frozen SPIN build. The [encoder](data/turbo_forward_20261221.json),
+[Silent OT](data/libote_turbo_ot_20261221.json), [PCS and Flock](data/turbo_applications_20261221.json)
+runs use one SPIN snapshot. The [store-policy controls](data/turbo_pcs_controls_20261221.json)
+use a separate benchmark adapter. The September Ligerito rows are retained.
 
-The PCS application revision adds ordinary-encoder measurements, a standalone
-SPIN–Brakedown section, and the optimized Flock comparison. See
-[the application evidence map](../artifact/APPLICATION_RESULTS.md) for retained
-measurements, timing definitions, and the conditional security scope.
-Run `python -B research/paper/build_application_tables.py --check` from the repository
-root to check its tables without benchmarking.
+From the repository root, check the manuscript tables without running a benchmark.
+
+```sh
+python -B research/paper/check_turbo_measurements.py
+python -B research/paper/build_application_tables.py --check
+```
+
+The [RS measurements](data/forward_rs_k20.json) use the same Ryzen 9 7950X
+as the December 21 forward run. Both expand 16 MiB to 32 MiB. Full-length
+RS takes 16.62 ms against 2.022 ms for Turbo. The ordinary RS figure
+averages two process medians of 51 calls. The prefix API rows check
+sensitivity to the input policy. The JSON preserves receipt hashes and
+the historical November Turbo result. The original RS binaries and raw
+runs are outside this checkout.
+
+The [application evidence map](../artifact/APPLICATION_RESULTS.md) describes
+the remaining inputs to the PCS and Flock tables.
 The generator hashes tracked JSON and Python inputs with LF line endings,
 including the local Flock receipt. Digests of external raw measurements
 retain the original file bytes.
@@ -43,42 +43,17 @@ and `structured_uniform_appendix.tex`. The earlier IMT asymptotic argument
 remains in `structured_imt_appendix.tex` as uncompiled research history.
 The [reproduction guide](../artifact/REPRODUCING.md#current-scalable-spin-theorem)
 gives the separate numerical replay commands and states their analytic scope.
-The selected finite results now use verified IMT certificates and matching
-timings: five half-rate lengths, plus two quarter-rate distance thresholds
-at K=2^20. See the [integration ledger](../workstreams/inner_design/finite_migration/PAPER_RESULTS.md).
-Figure 1 uses the authenticated 110-cell one-round IMT length study, with
-BCH-256 central and smaller steps at short lengths. The two state-size plots
-retain the earlier 130-cell Q1 grid. The selected BCH-256 curve compares Q1 and full certificates at
-five exactly matching configurations. The diagnostic maps differ from those
-selected maps; no full-grid certificate is claimed.
-The manuscript presents the uniform-mixer inner for its two main constructions
-and IMT for the supporting BCH implementation. Historical
-source and receipt names remain unchanged in the artifact; Reed--Muller
-expansion mathematics and the external RM-based BAA baseline remain in scope.
-No library default changes with this manuscript update.
 
-The engineering explainer keeps one transvection per update. Figure 1 compares
-fixed steps, length-dependent steps, and fixed-map full-refresh references.
-The [length study](../workstreams/inner_design/finite_migration/ADAPTIVE_LENGTH.md)
-derives a local cancellation probability, separates proof slack from encoder
-changes, and gives numerical replay commands. Reproduce its plot with
-`python -B research/paper/build_imt_length_figure.py`; add `--check` to authenticate it.
-The earlier multi-round study is retained as supporting research, not an
-active figure or an additional construction parameter in this section.
+## Earlier BCH–IMT material
 
-Run `python -B research/paper/check_imt_integration.py` from the repository root to
-check the historical IMT map and 11% evidence bindings; this check does not
-verify the current Scalable theorem.
-The finite checker authenticates the seven original certificate targets and
-the additional two-round small-length certificate, seven timing cells, and
-the selected maps. These checks need
-the local generated evidence; a clean source checkout does not include it.
-The asymptotic check is additional to the finite checker and is not
-included in the historical `research/artifact/reproduce.py quick` command.
-Use `python -B research/paper/build_imt_comparison.py --check` for the current
-comparison table. The preceding comparison generator remains historical.
-The [review record](../workstreams/inner_design/imt_asymptotic/d11/PAPER_REVIEW.md)
-describes the analytic review and the preserved evidence boundary.
+Version 2 retains one historical quarter-rate comparison in the implementation
+appendix. The [performance ledger](PRECOMPUTED_PERFORMANCE.md), finite
+BCH–IMT appendices, figure generators and old OT reports document earlier
+experiments. The main PDF no longer inputs those appendices. The legacy
+evidence tests need the author-side receipts and pinned dependencies, including
+the IMT parameter grid. A clean checkout does not include these files.
+
+## Typesetting
 
 The paper uses Springer's unmodified LLNCS 2.26 class and `splncs04.bst`,
 vendored here from the [official CTAN package](https://ctan.org/pkg/llncs)
@@ -96,7 +71,7 @@ The historical September 29 Flock measurements used the compact-layout implement
 provenance are pinned in `data/flock_integrated_20260929.json` and imported
 into `data/application_results.json`. Its `historical_flock` entry preserves
 the preceding campaign. The current table retains the September Ligerito
-rows and replaces the SPIN rows with the November Turbo measurements.
+rows and replaces the SPIN rows with the December Turbo measurements.
 To reimport the September data, run:
 
 ```powershell
@@ -164,7 +139,10 @@ The pre-restart root-level TeX draft is preserved in
 `../old/paper_draft_pre_spin_2026-08-31/`. Its `ARCHIVE_MANIFEST.md` records
 the moved files, byte lengths, and SHA-256 hashes.
 
-Check finite integration from the repository root:
+### Historical BCH–IMT checks
+
+The checks below apply to the previous manuscript and require local evidence.
+Check finite integration from the repository root.
 
 ```text
 python -B research/paper/check_finite_integration.py

@@ -1,34 +1,32 @@
 \begin{abstract}
-Binary codes used in correlation generation and proof systems need strong
-distance, fast ordinary and transposed encoding, and regular memory access.
-We introduce Single-Permutation INterleaved (SPIN) codes, combining a
-blockwise outer encoder, one global interleaver, and a recursive inner.
+We introduce Single-Permutation INterleaved (SPIN) codes for fast
+encoding in correlation generation and proof systems. Turbo SPIN
+routes four bits at a time. Across $128$ parallel binary instances,
+one destination lookup then routes a full $64$-byte cache line.
+On one Ryzen 9 7950X core, the precomputed transpose maps $2^{21}$
+$128$-bit blocks to $2^{20}$ blocks in $2.09$\,ms. Near this length,
+chosen-block Golay and Reed--Muller BAA take $11.5$ and $13.2$ times
+as long on the same core.
 
-\qquad We formally verify the rate and distance guarantees of both SPIN
-constructions in Lean~4. At its native output lengths $N$, Scalable SPIN
-has rate $1/2$ for every setup. Its minimum distance exceeds $0.11N$
-with probability $1-o(1)$ over setup. We also verify that ordinary
-and transposed encoding each use at most $272N$ Boolean gates, with
-permutations implemented by wiring.
-
-\qquad Turbo SPIN is a finite binary construction with short RS rows,
-randomized columns, and four-bit packet routing. For each message length
+\qquad We formally verify the rate and distance guarantees of both main
+constructions in Lean~4. For Turbo SPIN at each message length
 $K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$, every setup gives rate $1/2$.
 Under ideal random setup, the probability that relative distance is at most
 $0.10$ is below $2^{-52}$ at each length. Lean checks the numerical
-certificates for all seven bounds.
+certificates for all seven bounds. Our asymptotic construction, Scalable
+SPIN, has rate $1/2$ for every setup. At the output lengths $N$ of this
+family its minimum distance exceeds $0.11N$ with probability $1-o(1)$.
+We also verify that ordinary and transposed encoding each use at most
+$272N$ Boolean gates, with permutations implemented by wiring.
 
-\qquad After precomputation, Turbo SPIN transposed encoding produces
-$2^{20}$ $128$-bit blocks from $2^{21}$ input blocks in $2.85$\,ms
-on one Ryzen 9 7950X thread.
-Our Silent OT measurements use BCH--IMT, whose distance we certify
-separately. With this encoder, libOTe's regular-noise Silent OT sender
-achieves $89.0$ million hashed OTs per second on one core. This OT timing
-excludes initial setup, base-correlation generation, and network transport.
+\qquad With Turbo SPIN, libOTe's regular-noise Silent OT sender
+produces $199$ million hashed OTs per second on one core at batch
+size $2^{18}$. This includes tree expansion, compression and hashing,
+and excludes setup, base-correlation generation and transport.
 
 \qquad We also use Turbo SPIN in a Brakedown-style polynomial commitment scheme
 and integrate it into Flock. Commitment and one opening of $512$\,MiB
-take $274$\,ms on one core, with a 100-bit interactive fixed-matrix testing
+take $383$\,ms on one core, with a 100-bit interactive fixed-matrix testing
 target. This excludes code-setup failure, extraction, and Fiat--Shamir reductions.
 In separate measurements on the same host, Flock with SPIN--Brakedown
 achieves $1.74$--$2.48\times$ the prover throughput of Flock with Ligerito,

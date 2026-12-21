@@ -9,38 +9,63 @@ of large arrays, with distance supporting soundness~\cite{brakedown23,blaze25}.
 These applications need constant rate and linear distance, but also fast
 encoding, efficient transposed encoding, and regular memory access.
 
-Random linear codes provide strong distance but require dense computation
-under direct encoding. Structure can reduce arithmetic and data movement;
-it also introduces dependencies that complicate distance proofs.
-We introduce \emph{Single-Permutation INterleaved} (SPIN) codes to combine
-quantitative distance guarantees with efficient evaluation in both directions.
+Linear-time encoding near the Gilbert--Varshamov bound is already
+possible~\cite{drukIshai14}. At the lengths used in these applications,
+even a single permutation can be expensive. Routing one bit across
+$128$ parallel messages writes just $16$ bytes to each destination.
+Our goal is to route a whole cache line per lookup while retaining
+a provable distance bound.
+
+We call our codes \emph{Single-Permutation INterleaved} (SPIN).
+Our fastest construction, Turbo SPIN, groups four bits into one packet
+and uses short outer codes and a fixed-width recursive inner.
+At message length $K=2^{20}$, its precomputed transpose maps
+$32$\,MiB to $16$\,MiB in $2.09$\,ms on one Ryzen 9 7950X core.
+At this length we prove in Lean that the probability of relative
+distance at most $0.10$ is below $2^{-58.36}$ over ideal random setup.
 
 For an admissible output length $N$, a SPIN encoder has the form
 \begin{equation}
   E_N := I_N\circ\Pi_N\circ O_N.
   \label{eq:intro-spin-composition}
 \end{equation}
-The outer $O_N$ maps the message to $N$ intermediate bits, $\Pi_N$ permutes
-these coordinates, and the recursive linear inner $I_N$ preserves length.
-The outer gives sparse messages an initial weight floor; the interleaver
-spreads the resulting support before recursive encoding. The phrase \emph{single permutation} describes this
-interface: block shuffles, a transpose, and region shuffles may implement
-$\Pi_N$, but their composition is one global interleaver.
+The outer $O_N$ maps a $K$-bit message to $N$ intermediate bits.
+The permutation $\Pi_N$ reorders them, and the recursive linear
+inner $I_N$ preserves length.
+The outer spreads a single nonzero message bit across its block.
+Block shuffles, a transpose, and region shuffles compose to one global
+permutation $\Pi_N$ that spreads these bits across the input to $I_N$.
 
 \subsection{Results and Approach}
 
-\paragraph{Distance and Encoding Work.}
-Every realization of Scalable SPIN has rate $1/2$.
-Its minimum distance exceeds $0.11N$ with probability $1-o(1)$ over setup.
-Ordinary and transposed encoding require $O(N)$ bit operations at the family's
-native lengths. The distance proof selects one shared outer realization,
-bounds the routed inner at three occupation scales, and checks the
-numerical inequalities with outward arithmetic.
-Turbo SPIN is a finite, binary half-rate construction. It uses
-short RS rows, randomized $32$-bit columns, a four-bit packet route, and
-the same fixed $s=22$ inner map and update law as Scalable SPIN.
+\paragraph{Routing a Cache Line at a Time.}
+Turbo SPIN encodes short Reed--Solomon (RS) rows, randomizes $32$-bit
+columns, and sends one four-bit packet from each outer group to each
+region of the inner input. We evaluate $128$ binary instances
+in parallel, so each packet occupies $64$ bytes. One destination lookup
+then suffices to write a full cache line. The transpose computes each
+packet and writes it directly to its destination. This reduces the
+number of destinations from $N$ to $N/4$ while moving the same payload.
+
+Grouping bits changes the distance analysis. Mark four positions in
+one outer group. If they lie in one packet, they all reach the same
+region. If they lie in four packets, they reach four distinct regions.
+Consequently the total bit weight alone cannot describe how the route
+spreads a word. Our analysis counts which packets are nonzero and
+what values they carry.
+Turbo SPIN has rate $1/2$.
 At each $K=2^{14},2^{16},\ldots,2^{26}$, its relative distance exceeds
 $0.10$ except with probability below $2^{-52}$ over ideal setup.
+
+\paragraph{Scalable SPIN.}
+Our asymptotic construction routes single bits and uses the same
+$22$-bit state and $64$-bit steps as Turbo SPIN. At the output lengths
+$N$ produced directly by the construction (its \emph{native lengths}),
+it has rate $1/2$, linear encoding work in both directions, and minimum
+distance above $0.11N$ with probability $1-o(1)$ over setup.
+Here the challenge is that every row uses the same randomly chosen
+outer code. We bound the number of words at each weight for that one
+choice before combining the counts across rows.
 
 \paragraph{Formal Verification.}
 We prove both constructions' rate and distance guarantees in Lean~4.
@@ -54,33 +79,36 @@ checks the complete distance certificate at each of the seven lengths.
 Appendices~\ref{app:structured-scalable-certificate} and~\ref{app:turbo-proof}
 identify the formal statements and their scope.
 
-Both main constructions follow \eqref{eq:intro-spin-composition}. They use
-different outer codes and routing units to trade encoding cost against
-the scope of the distance proof. The same first-moment
-framework asks how many outer words occur in each relevant class and how
-likely their routed images are to produce a low-weight output.
+\begin{table}[tb]
+\centering
+\caption{Four rate-$1/2$ SPIN constructions. Each row gives a strict
+lower bound on relative distance, a bound on its failure probability
+over setup, and direct encoding work. The first three guarantees are asymptotic at native lengths.
+The last applies at each of the seven certified lengths. Turbo performs a fixed amount of work per
+group and per inner step.}
+\label{tab:families}
+\setlength{\tabcolsep}{7pt}
+\small
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Family & Routing & Distance & Failure & Work \\
+\midrule
+Accumulator & Uniform bit shuffle & $0.0037$ & $o(1)$ & $\Theta(N\log N)$ \\
+Random & Uniform bit shuffle & $0.11002$ & $o(1)$ & $\Theta(N\log N)$ \\
+Scalable & Regional, one bit & $0.11$ & $o(1)$ & $O(N)$ \\
+Turbo & Regional, four bits & $0.10$ & $<2^{-52}$ & $O(N)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\paragraph{Analysis and Structure.}
-For this class of encoder, sparse messages typically cause low minimum
-distance. The encoder must spread their nonzero bits widely without dense
-matrix multiplication.
-First, the outer encodes short message blocks independently, so even a block
-with a single nonzero bit produces several nonzero bits.
-Next, the permutation sends each packet of an encoded block to a distinct
-region. A packet carries one bit in Scalable SPIN and four in Turbo SPIN.
-Finally, the inner processes this stream with a small running state.
-Cheap XOR updates let an input bit influence many later outputs, spreading
-local changes over a long codeword.
-Our proof establishes the distance guarantees above by
-bounding the probability that any nonzero message produces too few nonzero
-output bits. Our contribution is this efficient combination and its distance
-analysis; its ingredients build on established ideas from concatenated codes.
-
-Section~\ref{sec:spin-intuition} develops the idea through two simpler
-supporting constructions: Accumulator SPIN uses a running sum as its inner, and Random SPIN
-illustrates what stronger random mixing can achieve. Scalable SPIN
-matches Random SPIN's $11\%$ distance guarantee while reducing the direct
-encoding work from $\Theta(N\log N)$ to $O(N)$.
+\paragraph{Why a Recursive Inner?}
+Table~\ref{tab:families} summarizes the four constructions.
+The inner's running state lets each input influence many later outputs.
+Section~\ref{sec:spin-intuition} illustrates this with two simpler
+constructions. Accumulator SPIN uses a running sum. Random SPIN uses
+logarithmic memory to exceed $11\%$ relative distance. Scalable SPIN
+also exceeds $11\%$ while reducing the direct encoding work from
+$\Theta(N\log N)$ to $O(N)$.
 The complete proofs for these two supporting constructions are in
 Appendix~\ref{app:supporting-constructions}.
 The minimal accumulator instance also answers the logarithmic-outer-memory
@@ -88,41 +116,44 @@ question of Bazzi, Mahdian, and Spielman~\cite{bms09} in the
 terminated-encoder interpretation of Appendix~\ref{sec:bms-question}.
 
 \paragraph{Implementation and Applications.}
-On one Ryzen 9 7950X thread, Turbo SPIN's precomputed transposed encoder
-produces $2^{20}$ $128$-bit blocks from $2^{21}$ input blocks in $2.85$\,ms,
-and $2^{26}$ blocks in $216$\,ms.
-The Silent OT backend uses the bit-level route with a fixed BCH outer
-and IMT inner. It has certified distance above $0.10N$ at five lengths
-through $K=2^{24}$, using rigorous BCH spectrum inequalities; two
-rate-$1/4$ bounds are also given in Appendix~\ref{sec:finite-certificates}.
-Its transposed encoder takes about $9.3$\,ms at $K=2^{20}$ in a separate
-campaign. Appendix~\ref{app:implementation} compares it
-with original and chosen-block BAA~\cite{KolesnikovEtAl2026BA,cryptoeprint:2026/1903};
-Turbo has no matched BAA timing.
-In libOTe's regular-noise Silent OT path, the sender produces $2^{18}$ hashed
-OTs in $2.944$\,ms, or $89.0$ million OTs per second on one core.
-This experiment reuses the full precomputed SPIN code and does not refresh
-its permutations between batches; such refresh is a heuristic outside our
-distance certificates.
-It measures local computation with supplied base correlations,
-excluding initial setup and network transport; Section~\ref{sec:spin-pcg}
-specifies the timing scope.
+Near $K=2^{20}$, chosen-block Golay and Reed--Muller (RM)
+BAA~\cite{cryptoeprint:2026/1903} take $24.0$ and $27.7$\,ms for the
+transpose, compared with $2.09$\,ms for Turbo SPIN. All three target
+$10\%$ relative distance. The comparison uses precomputed packet
+routes for Turbo SPIN and online permutations for BAA. At $K=2^{26}$, the largest certified length,
+the Turbo SPIN transpose takes $180$\,ms.
+For forward encoding at $K=2^{20}$, we route each packet directly
+to its position in the output buffer. This implementation expands
+$16$\,MiB to $32$\,MiB in $2.02$\,ms. An optimized full-length RS
+encoder over $\F_{2^{128}}$ takes $16.62$\,ms on the same host and
+guarantees relative distance just over $50\%$ deterministically
+(Section~\ref{sec:implementation}).
 
-As application evidence, we substitute Turbo SPIN into a Brakedown-style
+In libOTe's regular-noise Silent OT path, the sender produces $2^{18}$
+hashed OTs in $1.315$\,ms, or $199$ million OTs per second on one core.
+This includes tree expansion, compression and hashing with a precomputed
+Turbo SPIN code. It excludes setup, base-correlation generation and
+transport (Section~\ref{sec:spin-pcg}).
+
+We use Turbo SPIN in a Brakedown-style
 PCS~\cite{brakedown23} and integrate it into Flock~\cite{flock26}.
-Standalone commitment and one opening of $512$\,MiB take $274$\,ms on one
+Standalone commitment and one opening of $512$\,MiB take $383$\,ms on one
 core. In separate runs on the same host, Flock with SPIN--Brakedown
 achieves $1.74$--$2.48\times$ the prover throughput of Flock with
 Ligerito~\cite{ligerito25}, with larger proofs and slower verification.
+At the larger workload, commitment and opening together take only
+$27\%$ of prover time. Most of the work now lies in Flock itself.
 Sections~\ref{sec:spin-pcs} and~\ref{sec:spin-flock}
 state the security targets, what they exclude, and the comparison scope.
 
 \ifsubmission\else
 \paragraph{Changes from Version 1.}
-Version 2 introduces Turbo SPIN (Section~\ref{sec:turbo-spin}), with
-Lean proofs of its distance bounds at seven message lengths.
-We now use Turbo SPIN in the polynomial commitment and Flock experiments.
-The Silent OT results still use the BCH--IMT encoder from Version 1.
+Version 1 routed individual bits. Version 2 introduces Turbo SPIN
+(Section~\ref{sec:turbo-spin}), which routes four-bit packets and
+combines a short RS outer with a tuned recursive inner. We prove
+distance bounds for this packet route in Lean at seven message lengths.
+Turbo SPIN replaces the BCH--IMT encoder of Version 1 in our encoder
+comparisons, Silent OT, polynomial commitments and Flock.
 For the asymptotic result, Scalable SPIN (Section~\ref{sec:structured-distance})
 replaces the random transvections of Version 1's Structured SPIN with
 independent, uniformly sampled invertible maps on the $22$-bit state.
@@ -133,8 +164,20 @@ by zero padding.
 
 \subsection{Related Work}
 
+\paragraph{Linear-Time Encoding.}
+Druk and Ishai~\cite{drukIshai14} give linear-time encodable codes
+meeting the Gilbert--Varshamov (GV) bound. Brehm and Resch~\cite{brehmResch26} obtain
+binary codes for which both the code and its dual approach this bound
+and admit linear-time encoding. Brehm, Ishai and Resch~\cite{brehmIshaiResch26}
+extend these results to general fields and rates. Our transposed encoder
+computes the transpose of a specified generator map. Encoding the dual
+code is a different operation.
+
 \paragraph{Serial Concatenation.}
 Turbo codes use randomized interleaving~\cite{berrou93}.
+Han, Fonseka and Dowling~\cite{han13} use row/column interleaving
+for block-accumulate codes. In Turbo SPIN each group sends one packet
+to each region, preserving the four bits within each packet.
 Benedetto et al.\ analyzed serial concatenation with a uniform
 interleaver~\cite{benedetto98}. Repeat--accumulate codes and their
 enumerators~\cite{divsalar98}, distance analyses of parallel and serial
@@ -173,6 +216,10 @@ interleaved RAA with improved binary distance bounds~\cite{blaze25}.
 SPIN could also instantiate Blaze's generic code-switching framework, which
 gives asymptotically smaller proofs than our Brakedown-style PCS.
 Bolt uses sketched codes to reduce commitment cost~\cite{bolt26}.
+ERA~\cite{era26} combines a fast encoder with a proximity protocol
+tailored to the code. Lightning~\cite{lightning26} trades relative
+distance for lower encoding cost. These designs illustrate how the
+choice of opening protocol affects the value of a faster encoder.
 
 \paragraph{Organization and Artifact.}
 Sections~\ref{sec:preliminaries}--\ref{sec:framework} give the common framework;
@@ -182,7 +229,7 @@ Sections~\ref{sec:structured-distance} and~\ref{sec:turbo-spin}
 give its scalable and finite instantiations.
 Sections~\ref{sec:implementation} and~\ref{sec:applications} evaluate the encoder
 and applications. The appendices contain the complete supporting proofs,
-parameter studies, and detailed experiments.
+numerical certificates, and detailed experiments.
 \ifsubmission
 The artifact provides the core SPIN encoder implementation and build instructions.
 \else

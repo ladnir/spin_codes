@@ -6,7 +6,7 @@ scheme~\cite{brakedown23}. This application tests whether fast ordinary
 encoding translates into fast commitment and opening. The implementation
 has two principal changes: it instantiates the code with SPIN, and it
 organizes the computation around packed binary data. At $512$\,MiB of
-input, the resulting prover commits and opens in $274$\,ms on one core.
+input, the resulting prover commits and opens in $383$\,ms on one core.
 
 \paragraph{Construction.}
 Let a Boolean evaluation table define a multilinear polynomial $f$ over
@@ -60,7 +60,7 @@ and arithmetic around the encoder. Column hashing applies each BLAKE3
 compression block to every column in one sequential pass over the encoded
 matrix; the roots are standard BLAKE3. Workspaces are allocated before
 repeated proving. Encoding and column hashing account for approximately
-$72\%$ of the standalone prover time.
+$80\%$ of the square configuration's prover time.
 
 \paragraph{Parameters.}
 We condition once on the Turbo SPIN code having minimum distance above
@@ -83,18 +83,30 @@ Ligerito~\cite{ligerito25} on the same $2^{32}$-bit input. SPIN uses
 $R=K=2^{16}$ for the square shape. The longer-row shape has $R=2^{14}$
 and $K=2^{18}$. Both encode to $1$\,GiB.
 Longer rows reduce the SPIN proof
-size by $31.7\%$ at the same prover time. The square configuration
-spends $69$\,ms encoding, $129$\,ms hashing columns, and $64$\,ms
+size by $31.7\%$, with prover time rising from $383$ to $388$\,ms. The square configuration
+spends $180$\,ms encoding, $128$\,ms hashing columns, and $64$\,ms
 computing the two row combinations.
 
 All measurements use one worker on the Ryzen 9 7950X, pinned to CPU~15,
 with a requested $4.5$\,GHz frequency and boost disabled. Each SPIN entry is
 the pooled median of fourteen trials from two processes, each excluding one
-warmup. Each SPIN process starts after one minute during which no other
-process exceeded $25\%$ CPU usage. For SPIN, setup, workspace allocation,
+warmup. The serial PCS and Flock runs began after one quiet minute.
+No unrelated process exceeded $25\%$ CPU usage in the samples taken
+during the runs. For SPIN, setup, workspace allocation,
 outer serialization, and independent
 evaluation for validation are outside the prover timer. Verification
 excludes decoding and workspace allocation. Every timed proof verifies.
+
+We also varied the output policy for the one-lane encoder. A standalone
+timing reuses the same output buffer, whereas the PCS fills successive
+parts of a $1$\,GiB matrix. The streaming request permits cached writes
+at both row lengths. We extended the benchmark adapter to pass the
+library's fresh-output hint, which streams most packets at these lengths.
+With streaming, cached and fresh-output requests, respectively, the
+square prover took $383$, $320$ and $303$\,ms. With longer rows it took
+$387$, $323$ and $301$\,ms. Each figure pools seven measured proofs from
+each of two processes, reversing the order on the second pass. All proofs
+verified, with identical checksums across policies for each shape.
 
 Ligerito's rows use the optimized implementation that also supplies the
 Flock baseline in Section~\ref{sec:spin-flock}. Its ring-switching layer
@@ -111,8 +123,8 @@ at higher prover cost.
 \paragraph{Comparison with Bolt.}
 \label{app:bolt-estimate}
 At the same $512$\,MiB input volume and on one core, the fastest measured
-Bolt-max commitment takes $1342$\,ms, compared with $199$\,ms for
-SPIN--Brakedown: a $6.75\times$ difference. Both are measured on the
+Bolt-max commitment takes $1342$\,ms, compared with $309$\,ms for
+SPIN--Brakedown, a $4.35\times$ difference. Both are measured on the
 same host. Bolt~\cite{bolt26} encodes
 $2^{27}$ elements of $\F_{2^{32}}$; our input has $2^{32}$ Boolean entries.
 The comparison therefore matches input bytes, rather than polynomial
@@ -131,33 +143,15 @@ warmup each. The repository records the source hashes and timing
 boundaries\repositorycite.
 
 \paragraph{Opening Cost in Isolation.}
-Table~\ref{tab:pcs-opening} separates opening from commitment. The two
-SPIN configurations open in $75$ and $73$\,ms, including the
+Table~\ref{tab:spin-pcs-standalone} separates opening from commitment. The two
+SPIN configurations open in $75$ and $72$\,ms, including the
 row combinations and authenticated column queries. These are measured
 opening times from the same trials as Table~\ref{tab:spin-pcs-standalone};
 they exclude outer serialization. Sending the folded messages explicitly
 keeps the prover's opening work small, at the proof sizes reported above.
 
-For Bolt, we measured the dominant opening computations. We did not
-implement the full opening; Table~\ref{tab:pcs-opening} reports a calibrated
-projection.
-
-\begin{table}[tb]
-\centering
-\caption{One opening after commitment, at $512$\,MiB input volume on one
-core. Bolt entries are calibrated projections, not complete prover
-measurements or runtime bounds.}
-\label{tab:pcs-opening}
-\small
-\begin{tabular}{@{}llr@{}}
-\toprule
-Configuration & Evidence & Opening (ms) \\
-\midrule
-\input{tables/pcs_opening}
-\end{tabular}
-\end{table}
-
-Bolt's opening additionally uses inner Reed--Solomon proofs and a proof
+For Bolt, we measured the dominant opening computations and used them
+to project the cost of a full opening. Bolt's opening additionally uses inner Reed--Solomon proofs and a proof
 of the sparse-matrix relation~\cite{bolt26}. To estimate its cost, we
 measure row evaluation, a random column fold, and sumchecks, and use
 complete Ligerito proximity runs as proxies for the inner proofs. The

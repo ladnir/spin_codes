@@ -11,11 +11,12 @@ $B/2$ bits each. The outer encodes block $i$ using a linear injection
 $C_i:\F_2^{B/2}\to\F_2^B$. Setup samples these maps independently and
 uniformly from all such injections. For each fixed nonzero block input,
 its output is therefore uniform over the nonzero $B$-bit vectors.
-Under the logarithmic block schedules below, with probability $1-o(1)$,
-every nonzero block output has weight proportional to $B$.
+We choose $B$ proportional to $\log_2 N$, where $N=MB$.
+For the constants specified below, the probability that every nonzero
+block output has weight proportional to $B$ tends to one.
 In particular, this rules out weight-one outer outputs. But a message
 supported on one block still produces at most $B$ nonzero bits, not a
-constant fraction of the full length $N=MB$.
+constant fraction of the full length $N$.
 
 An independently sampled uniform permutation scatters the concatenated
 outer outputs across the $N$ positions. Conditional on any fixed outer
@@ -74,14 +75,18 @@ interleaver, and set $y_j:=0$ for $j\le0$. Compute
 \[
  y_i:=u_i+\langle\alpha_i,(y_{i-1},\ldots,y_{i-m})\rangle.
 \]
-For a fixed input, condition on the preceding outputs. Whenever the state
-is nonzero, the independent coefficient vector makes the next output bit
-uniform, regardless of the current input bit. A second input one therefore
+Fix the input and condition on the preceding outputs. Whenever the state
+$(y_{i-1},\ldots,y_{i-m})$ is nonzero, exactly half the choices of
+$\alpha_i$ give inner product one. Thus $y_i$ is uniform for either
+value of $u_i$. A second input one therefore
 does not simply end the spreading started by the first. Immediately after
 an output one, returning to the zero state requires $m$ consecutive output
 zeros. Each of these steps still has nonzero state, so this reset has
 probability $2^{-m}$, provided $m$ positions remain. Once the state is zero,
-the next input one makes it nonzero again.
+the next input one makes it nonzero again. For example, with $m=3$,
+an output one followed by three zeros gives the successive states
+$(1,a,b)$, $(0,1,a)$, $(0,0,1)$ and $(0,0,0)$, for any preceding
+bits $a,b$. The three zeros occur with probability $1/8$.
 
 This gives the proof two cases to control. A low-weight output either
 spends substantial time in the zero state or contains unusually few ones

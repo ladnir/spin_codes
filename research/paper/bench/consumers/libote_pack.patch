@@ -1,0 +1,430 @@
+--- a/libOTe/Tools/Pprf/RegularPprf.h
++++ b/libOTe/Tools/Pprf/RegularPprf.h
+@@ -116,6 +116,15 @@
+ 		// AES_keep(x) ^ x under gGgmAes[keep], the same layout and values as
+ 		// gGgmAes[keep].hashBlocks<8>. Both keys run interleaved so 8 YMM AES
+ 		// chains are in flight. sum0/sum1 (8 blocks each) are XOR-accumulated.
++		template<bool ClearLow>
++		OC_FORCEINLINE __m256i leafOutput(__m256i x)
++		{
++			if constexpr (ClearLow)
++				return _mm256_and_si256(x, _mm256_set_epi64x(-1, -2, -1, -2));
++			return x;
++		}
++
++		template<bool ClearLow = false>
+ 		OC_FORCEINLINE void leafLevel(const YmmKey& k0, const YmmKey& k1,
+ 			const AlignedArray<block, 8>* parents, block* out, u64 width, block* sum0, block* sum1)
+ 		{
+@@ -141,8 +150,8 @@
+ #define OC_PPRF_OUT(j) \
+ 				a##j = _mm256_xor_si256(_mm256_aesenclast_epi128(a##j, k0.k[10]), x##j); \
+ 				b##j = _mm256_xor_si256(_mm256_aesenclast_epi128(b##j, k1.k[10]), x##j); \
+-				OC_PPRF_ST(o, j, a##j); \
+-				OC_PPRF_ST(o + 8, j, b##j); \
++				OC_PPRF_ST(o, j, leafOutput<ClearLow>(a##j)); \
++				OC_PPRF_ST(o + 8, j, leafOutput<ClearLow>(b##j)); \
+ 				s0##j = _mm256_xor_si256(s0##j, a##j); \
+ 				s1##j = _mm256_xor_si256(s1##j, b##j)
+ 				OC_PPRF_LANES(OC_PPRF_OUT);
+@@ -236,7 +245,17 @@
+ 			}
+ 		}
+ 
+-		template<u64 NP, bool NT = false>
++		// Keep raw leaf hashes for both correction sums. Only the stored copies
++		// reserve bit zero in each 128-bit block for the OT receiver.
++		template<bool ClearLow>
++		OC_FORCEINLINE __m512i leafOutput(__m512i x)
++		{
++			if constexpr (ClearLow)
++				return _mm512_and_si512(x, _mm512_set_epi64(-1, -2, -1, -2, -1, -2, -1, -2));
++			return x;
++		}
++
++		template<u64 NP, bool NT = false, bool ClearLow = false>
+ 		OC_FORCEINLINE void leafStep(const ZmmKey& k0, const ZmmKey& k1,
+ 			const AlignedArray<block, 8>* parents, block* o,
+ 			__m512i (&s0)[2], __m512i (&s1)[2])
+@@ -250,17 +269,18 @@
+ 			{
+ 				const u64 q = c / 2, v = c % 2;
+ 				if constexpr (NT) {
+-					_mm512_stream_si512(reinterpret_cast<__m512i*>(o + 16 * q + 4 * v), a[c]);
+-					_mm512_stream_si512(reinterpret_cast<__m512i*>(o + 16 * q + 8 + 4 * v), b[c]);
++					_mm512_stream_si512(reinterpret_cast<__m512i*>(o + 16 * q + 4 * v), leafOutput<ClearLow>(a[c]));
++					_mm512_stream_si512(reinterpret_cast<__m512i*>(o + 16 * q + 8 + 4 * v), leafOutput<ClearLow>(b[c]));
+ 				} else {
+-					_mm512_storeu_si512(o + 16 * q + 4 * v, a[c]);
+-					_mm512_storeu_si512(o + 16 * q + 8 + 4 * v, b[c]);
++					_mm512_storeu_si512(o + 16 * q + 4 * v, leafOutput<ClearLow>(a[c]));
++					_mm512_storeu_si512(o + 16 * q + 8 + 4 * v, leafOutput<ClearLow>(b[c]));
+ 				}
+ 				s0[v] = _mm512_xor_si512(s0[v], a[c]);
+ 				s1[v] = _mm512_xor_si512(s1[v], b[c]);
+ 			}
+ 		}
+ 
++		template<bool ClearLow = false>
+ 		OC_FORCEINLINE void leafLevel(const ZmmKey& k0, const ZmmKey& k1,
+ 			const AlignedArray<block, 8>* parents, block* out, u64 width, block* sum0, block* sum1, bool stream = false)
+ 		{
+@@ -269,9 +289,9 @@
+ 			auto emit = [&]<bool NT>() {
+ 				u64 p = 0;
+ 				for (; p + 2 <= width; p += 2)
+-					leafStep<2, NT>(k0, k1, parents + p, out + 16 * p, s0, s1);
++					leafStep<2, NT, ClearLow>(k0, k1, parents + p, out + 16 * p, s0, s1);
+ 				if (p < width)
+-					leafStep<1, NT>(k0, k1, parents + p, out + 16 * p, s0, s1);
++					leafStep<1, NT, ClearLow>(k0, k1, parents + p, out + 16 * p, s0, s1);
+ 			};
+ 			if (stream && !(reinterpret_cast<std::uintptr_t>(out) & 63)) {
+ 				emit.template operator()<true>();
+@@ -489,11 +509,12 @@
+ 		}
+ 
+ 		// Keep the full leaf kernel out of the sender and receiver expansion loops.
++		template<bool ClearLow = false>
+ 		OC_NOINLINE inline std::array<block, 2> fullLeafLevel(
+ 			span<const AlignedArray<block, 8>> parents, block* dest, [[maybe_unused]] bool stream = false)
+ 		{
+ 			alignas(64) std::array<block, 8> left{}, right{};
+-			leafLevel(leafKey<0, true>(), leafKey<1, true>(), parents.data(), dest,
++			leafLevel<ClearLow>(leafKey<0, true>(), leafKey<1, true>(), parents.data(), dest,
+ 				parents.size(), left.data(), right.data()
+ #ifdef ENABLE_AVX512
+ 				, stream
+@@ -1482,6 +1503,17 @@
+ 			u64 numThreads,
+ 			CoeffCtx ctx = {}) override
+ 		{
++			return expandImpl<false>(chl, output, oFormat, programPuncturedPoint, numThreads, std::move(ctx));
++		}
++
++	private:
++		friend class SilentOtExtReceiver;
++
++		// Only the packed Silent OT receiver can discard output low bits.
++		template<bool ClearLow>
++		task<> expandImpl(Socket& chl, VecF& output, PprfOutputFormat oFormat,
++			bool programPuncturedPoint, u64 numThreads, CoeffCtx ctx, bool stream = false)
++		{
+ 			(void)numThreads;
+ 			auto consumeBaseOts = false;
+ 			MACORO_TRY {
+@@ -1547,10 +1579,10 @@
+ 								points[tree], ctx);
+ 							break;
+ 						case PprfOutputFormat::ByPhysicalIndex:
+-							expandOne<PprfOutputFormat::ByPhysicalIndex>(
++							expandOne<PprfOutputFormat::ByPhysicalIndex, ClearLow>(
+ 								tree, programPuncturedPoint, levelSpan,
+ 								output, callbackLeaves, treeSums, treeLeaves,
+-								points[tree], ctx);
++								points[tree], ctx, stream);
+ 							break;
+ 						case PprfOutputFormat::Callback:
+ 							expandOne<PprfOutputFormat::Callback>(
+@@ -1583,6 +1615,7 @@
+ 			}
+ 		}
+ 
++	public:
+ 		void clear() override
+ 		{
+ 			mBaseOTs.resize(0, 0);
+@@ -1593,7 +1626,7 @@
+ 			mPntCount = 0;
+ 		}
+ 
+-		template<PprfOutputFormat Format>
++		template<PprfOutputFormat Format, bool ClearLow = false>
+ 		void expandOne(
+ 			u64 treeIdx,
+ 			bool programPuncturedPoint,
+@@ -1603,7 +1636,7 @@
+ 			span<std::array<block, 2>> theirSums,
+ 			span<u8> leafMsgs,
+ 			u64 point,
+-			CoeffCtx& ctx)
++			CoeffCtx& ctx, [[maybe_unused]] bool stream = false)
+ 		{
+ 			assert(theirSums.size() == mDepth - 1);
+ 			auto theirSumsIter = theirSums.begin();
+@@ -1736,7 +1769,13 @@
+ 				else if constexpr (Format == PprfOutputFormat::ByTreeIndex)
+ 					ctx.copy(output[treeIdx * mDomain + logicalLeaf], value);
+ 				else if constexpr (Format == PprfOutputFormat::ByPhysicalIndex)
+-					ctx.copy(output[treeIdx * mDomain + physicalLeaf], value);
++					{
++					// Reconstructed siblings overwrite the vector stores.
++					if constexpr (ClearLow)
++						output[treeIdx * mDomain + physicalLeaf] = value & (AllOneBlock ^ OneBlock);
++					else
++						ctx.copy(output[treeIdx * mDomain + physicalLeaf], value);
++				}
+ 				else
+ 					ctx.copy(callbackLeaves[physicalLeaf], value);
+ 			};
+@@ -1806,7 +1845,7 @@
+ 						block leftAccumulator = gGgmAes[0].hashBlock(ZeroBlock);
+ 						block rightAccumulator = gGgmAes[1].hashBlock(ZeroBlock);
+ #ifdef OC_ENABLE_VAES
+-						const auto sums = pprfVaes::fullLeafLevel(parents, dest);
++						const auto sums = pprfVaes::fullLeafLevel<ClearLow>(parents, dest, stream);
+ 						leftAccumulator ^= sums[0];
+ 						rightAccumulator ^= sums[1];
+ 						nativeLeaf += 16 * parents.size();
+--- a/libOTe/Tools/Pprf/StationaryPprf.h
++++ b/libOTe/Tools/Pprf/StationaryPprf.h
+@@ -37,7 +37,7 @@
+ 		// hash of AES::hashBlocks, returning the XOR of all n outputs. Eight
+ 		// independent AES chains per step keep both AES units busy (512-bit:
+ 		// 32 blocks, 256-bit: 16 blocks); keys are broadcast once per batch.
+-		template<bool NT = false>
++		template<bool NT = false, bool ClearLow = false>
+ 		OC_FORCEINLINE block stationaryTreeLeaves(
+ 			const AES& aes, const pprfVaes::YmmKey& yk,
+ #ifdef ENABLE_AVX512
+@@ -64,9 +64,9 @@
+ 					STATIONARY_PPRF_SIMD8(c, a[c] = _mm512_aesenc_epi128(a[c], zk.k[r]));
+ 				STATIONARY_PPRF_SIMD8(c, a[c] = _mm512_xor_si512(_mm512_aesenclast_epi128(a[c], zk.k[10]), x[c]));
+ 				if constexpr (NT) {
+-					STATIONARY_PPRF_SIMD8(c, _mm512_stream_si512(reinterpret_cast<__m512i*>(out + i + 4 * c), a[c]));
++					STATIONARY_PPRF_SIMD8(c, _mm512_stream_si512(reinterpret_cast<__m512i*>(out + i + 4 * c), pprfVaes::leafOutput<ClearLow>(a[c])));
+ 				} else {
+-					STATIONARY_PPRF_SIMD8(c, _mm512_storeu_si512(out + i + 4 * c, a[c]));
++					STATIONARY_PPRF_SIMD8(c, _mm512_storeu_si512(out + i + 4 * c, pprfVaes::leafOutput<ClearLow>(a[c])));
+ 				}
+ 				// 0x96 = three-way XOR.
+ 				zsum0 = _mm512_ternarylogic_epi64(zsum0, a[0], a[2], 0x96);
+@@ -85,7 +85,7 @@
+ 				for (u64 r = 1; r < 10; ++r)
+ 					STATIONARY_PPRF_SIMD8(c, a[c] = _mm256_aesenc_epi128(a[c], yk.k[r]));
+ 				STATIONARY_PPRF_SIMD8(c, a[c] = _mm256_xor_si256(_mm256_aesenclast_epi128(a[c], yk.k[10]), x[c]));
+-				STATIONARY_PPRF_SIMD8(c, _mm256_storeu_si256(reinterpret_cast<__m256i*>(out + i + 2 * c), a[c]));
++				STATIONARY_PPRF_SIMD8(c, _mm256_storeu_si256(reinterpret_cast<__m256i*>(out + i + 2 * c), pprfVaes::leafOutput<ClearLow>(a[c])));
+ 				STATIONARY_PPRF_SIMD8(c, ysum = _mm256_xor_si256(ysum, a[c]));
+ 			}
+ 			for (; i + 2 <= n; i += 2)
+@@ -95,7 +95,7 @@
+ 				for (u64 r = 1; r < 10; ++r)
+ 					a = _mm256_aesenc_epi128(a, yk.k[r]);
+ 				a = _mm256_xor_si256(_mm256_aesenclast_epi128(a, yk.k[10]), x);
+-				_mm256_storeu_si256(reinterpret_cast<__m256i*>(out + i), a);
++				_mm256_storeu_si256(reinterpret_cast<__m256i*>(out + i), pprfVaes::leafOutput<ClearLow>(a));
+ 				ysum = _mm256_xor_si256(ysum, a);
+ 			}
+ 			block sum = _mm_xor_si128(_mm256_castsi256_si128(ysum), _mm256_extracti128_si256(ysum, 1));
+@@ -103,6 +103,8 @@
+ 			{
+ 				out[i] = aes.hashBlock(in[i]);
+ 				sum ^= out[i];
++				if constexpr (ClearLow)
++					out[i] &= AllOneBlock ^ OneBlock;
+ 			}
+ 			return sum;
+ 		}
+@@ -112,7 +114,7 @@
+ 		// cache) and call perTree(j, sum_j) after tree j, where sum_j is the XOR
+ 		// of tree j's outputs. Not a coroutine and not inlined: the SIMD keys
+ 		// and chains stay on the stack, out of the caller's coroutine frame.
+-		template<typename PerTree>
++		template<bool ClearLow = false, typename PerTree>
+ 		OC_NOINLINE void stationaryBlockLeafRefresh(const AES& aes,
+ 			const block* share, block* out, u64 numTrees, u64 treeSize, PerTree&& perTree, [[maybe_unused]] bool stream = false)
+ 		{
+@@ -126,9 +128,15 @@
+ 				const auto offset = j * treeSize;
+ #ifdef ENABLE_AVX512
+ 				if (stream && !(reinterpret_cast<std::uintptr_t>(out + offset) & 63))
+-					perTree(j, stationaryTreeLeaves<true>(aes, yk, zk, share + offset, out + offset, treeSize));
++					{
++					const auto sum = stationaryTreeLeaves<true, ClearLow>(aes, yk, zk, share + offset, out + offset, treeSize);
++					// The receiver immediately reads the punctured element.
++					if constexpr (ClearLow)
++						_mm_mfence();
++					perTree(j, sum);
++				}
+ 				else
+-					perTree(j, stationaryTreeLeaves<false>(aes, yk, zk, share + offset, out + offset, treeSize));
++					perTree(j, stationaryTreeLeaves<false, ClearLow>(aes, yk, zk, share + offset, out + offset, treeSize));
+ #else
+ 				perTree(j, stationaryTreeLeaves<false>(aes, yk, share + offset, out + offset, treeSize));
+ #endif
+@@ -407,6 +415,17 @@
+ 			u64 numThreads,
+ 			CoeffCtx ctx = {}) override
+ 		{
++			return expandImpl<false>(chl, output, oFormat, programPuncturedPoint, numThreads, std::move(ctx));
++		}
++
++	private:
++		friend class SilentOtExtReceiver;
++
++		// Only the packed Silent OT receiver can discard output low bits.
++		template<bool ClearLow>
++		task<> expandImpl(Socket& chl, VecF& output, PprfOutputFormat oFormat,
++			bool programPuncturedPoint, u64 numThreads, CoeffCtx ctx, bool stream = false)
++		{
+ 
+ 			if (oFormat != PprfOutputFormat::ByTreeIndex)
+ 				throw RTE_LOC;//not impl
+@@ -451,8 +470,8 @@
+ 				// Same values as the generic loop below: the punctured leaf
+ 				// absorbs the XOR of tree j's refreshed leaves.
+ 				block* out = std::to_address(output.begin());
+-				pprf::stationaryBlockLeafRefresh(aes, mShare.data(), out, numTrees, treeSize,
+-					[&](u64 j, block sum) { out[j * treeSize + points[j]] ^= sum; });
++				pprf::stationaryBlockLeafRefresh<ClearLow>(aes, mShare.data(), out, numTrees, treeSize,
++					[&](u64 j, block sum) { out[j * treeSize + points[j]] ^= sum; }, stream);
+ 			}
+ 			else
+ 			for (u64 j = 0; j < numTrees; ++j) {
+@@ -506,6 +525,7 @@
+ 		}
+ 
+ 
++	public:
+ 		std::vector<u64> getPoints(PprfOutputFormat format) const override
+ 		{
+ 			return mRecver.getPoints(format);
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.h
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.h
+@@ -427,6 +427,11 @@
+ 		 */
+ 		void compress(ChoiceBitPacking packing);
+ 
++	private:
++		void compressImpl(ChoiceBitPacking packing, bool clearedLeaves);
++
++	public:
++
+ 		/**
+ 		 * @brief Returns the PPRF output format used.
+ 		 *
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
+@@ -545,7 +545,30 @@
+ 		// Expand PPRF to generate sparse vector
+ 		// PPRF owns only the unpadded prefix. Retain the allocation for encoding.
+ 		mA.resize(mNumPartitions * mSizePer);
+-		co_await gen().expand(chl, mA, mPprfFormat, true, mNumThreads, {});
++		bool clearedLeaves = false;
++#if defined(ENABLE_SPIN) && defined(ENABLE_AVX512) && defined(OC_ENABLE_VAES)
++		// The checks below require unmodified PPRF outputs. Compact regular
++		// trees have a separate store kernel and still need the full pass.
++		if (mLpnMultType == MultType::Spin && type == ChoiceBitPacking::True &&
++			mSecurityType == SilentSecType::SemiHonest && !mDebug)
++		{
++			clearedLeaves = mGenVar.index() == 0
++				? mPprfFormat == PprfOutputFormat::ByPhysicalIndex &&
++					mSizePer >= 16 && mSizePer == pprf::paddedDomain(mSizePer)
++				: mPprfFormat == PprfOutputFormat::ByTreeIndex;
++		}
++		if (clearedLeaves)
++		{
++			// Match the sender's 32 MiB streaming threshold on Zen 4.
++			const bool stream = mNoiseVecSize >= (u64(1) << 21);
++			if (mGenVar.index() == 0)
++				co_await std::get<0>(mGenVar).expandImpl<true>(chl, mA, mPprfFormat, true, mNumThreads, {}, stream);
++			else
++				co_await std::get<1>(mGenVar).expandImpl<true>(chl, mA, mPprfFormat, true, mNumThreads, {}, stream);
++		}
++		else
++#endif
++			co_await gen().expand(chl, mA, mPprfFormat, true, mNumThreads, {});
+ 		mA.resize(mNoiseVecSize);
+ 
+ 		// Zero out any excess values beyond the noise vector size
+@@ -585,7 +608,7 @@
+ 		// Apply compression to convert sparse to dense vector
+ 		if (mLpnMultType == MultType::BinaryBAA)
+ 			co_await chosenBaaSeed(false, prng, chl, mCodeSeed);
+-		compress(type);
++		compressImpl(type, clearedLeaves);
+ 		setTimePoint("recver.expand.dualEncode");
+ 
+ 		// Clean up base correlations and resize to requested size
+@@ -806,6 +829,11 @@
+ 	// Compresses the sparse vector to generate dense vector
+ 	void SilentOtExtReceiver::compress(ChoiceBitPacking packing)
+ 	{
++		compressImpl(packing, false);
++	}
++
++	void SilentOtExtReceiver::compressImpl(ChoiceBitPacking packing, bool clearedLeaves)
++	{
+ 		if (packing != ChoiceBitPacking::False &&
+ 			packing != ChoiceBitPacking::True)
+ 			throw std::invalid_argument("Silent choice-bit packing not supported. " LOCATION);
+@@ -820,34 +848,38 @@
+ 		{
+ 			// Zero out the LSB of mA to prepare for storing choice bits
+ 			block mask = OneBlock ^ AllOneBlock;
+-			auto m8 = mNoiseVecSize / 8 * 8;
+-			auto r = mA.data();
+-
+-			// Process in blocks of 8 for efficiency
+-			for (u64 i = 0; i < m8; i += 8)
++			if (!clearedLeaves)
+ 			{
+-				r[0] = r[0] & mask;
+-				r[1] = r[1] & mask;
+-				r[2] = r[2] & mask;
+-				r[3] = r[3] & mask;
+-				r[4] = r[4] & mask;
+-				r[5] = r[5] & mask;
+-				r[6] = r[6] & mask;
+-				r[7] = r[7] & mask;
+-				r += 8;
+-			}
++				auto m8 = mNoiseVecSize / 8 * 8;
++				auto r = mA.data();
+ 
+-			// Process any remaining values
+-			for (u64 i = m8; i < mNoiseVecSize; ++i)
+-			{
+-				mA[i] = mA[i] & mask;
++				// Process in blocks of 8 for efficiency
++				for (u64 i = 0; i < m8; i += 8)
++				{
++					r[0] = r[0] & mask;
++					r[1] = r[1] & mask;
++					r[2] = r[2] & mask;
++					r[3] = r[3] & mask;
++					r[4] = r[4] & mask;
++					r[5] = r[5] & mask;
++					r[6] = r[6] & mask;
++					r[7] = r[7] & mask;
++					r += 8;
++				}
++
++				// Process any remaining values
++				for (u64 i = m8; i < mNoiseVecSize; ++i)
++				{
++					mA[i] = mA[i] & mask;
++				}
+ 			}
+ 
+ 			// Set the LSB of mA at noise points to be the choice bit
+ 			for (u64 i = 0; i < points.size(); ++i)
+ 			{
+ 				auto ci = mBaseC.size() ? block(mBaseC[i]) : OneBlock;
+-				mA[points[i]] = mA[points[i]] | ci;
++				// Stationary corrections and base VOLE can set this bit again.
++				mA[points[i]] = (mA[points[i]] & mask) | ci;
+ 			}
+ 
+ 			setTimePoint("recver.expand.bitPacking");
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
+@@ -312,7 +312,6 @@
+             SpinCode::reserveExpansion(mB, mNoiseVecSize, mNoiseDist);
+ #if defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512)
+             // At 32 MiB, cached leaves evict the transpose workspace on Zen 4.
+-            // The receiver still needs its leaves for in-place choice packing.
+             if (mNoiseVecSize >= (u64(1) << 21))
+                 std::visit([](auto& g) { g.mStreamLeaves = true; }, mGenVar);
+ #endif

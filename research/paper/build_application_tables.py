@@ -15,8 +15,8 @@ DATA = ROOT / "data" / "application_results.json"
 BOLT_DATA = ROOT / "data" / "bolt_opening_projection.json"
 BOLT_COMMIT_DATA = ROOT / "data" / "bolt_x86_commitment.json"
 LIGERITO_DATA = ROOT / "data" / "ligerito_standalone.json"
-# Turbo SPIN receipt (PCS and Flock SPIN rows); Ligerito and Bolt rows unchanged.
-TURBO_DATA = ROOT / "data" / "turbo_applications_20261117.json"
+# Turbo SPIN receipt (PCS and Flock SPIN rows); keep the Ligerito and Bolt inputs fixed.
+TURBO_DATA = ROOT / "data" / "turbo_applications_20261221.json"
 PATHS = {
     "encoding": "results/spin-brakedown/peach-paired/summary.json",
     "pcs": "results/spin-brakedown/peach-security/summary.json",
@@ -184,16 +184,20 @@ def render(data, bolt, ligerito, bolt_commit):
         tables["ordinary_encoding"] = rows
     rows = []
     for r, label in spin_pcs(data):
-        rows.append(f"SPIN--Brakedown ({label}) & {r['total_ms']:.0f} & "
+        rows.append(f"SPIN--Brakedown ({label}) & {r['commit_ms']:.0f} & "
+                    f"{r['open_ms']:.0f} & {r['total_ms']:.0f} & "
                     f"{r['verify_ms']:.0f} & {r['proof_bytes']/2**20:.1f}" + r" \\")
     for key, label in (("fast100", "Fast100"), ("slim100", "Slim100")):
         r = ligerito["rows"][key]
-        rows.append(f"Ligerito ({label}) & {r['total_ms']:.0f} & "
+        rows.append(f"Ligerito ({label}) & {r['commit_ms']:.0f} & "
+                    f"{r['open_ms']:.0f} & {r['total_ms']:.0f} & "
                     f"{r['verify_ms']:.0f} & {r['opening_bytes']/2**20:.1f}" + r" \\")
     commitment = bolt_commit["cases"]["512"]["commit_ms"]
-    total = commitment + bolt["case"]["one_opening_amortized_limit_projection_ms"]
+    opening = bolt["case"]["one_opening_amortized_limit_projection_ms"]
+    total = commitment + opening
     size = communication_estimate()["estimated_mib"]
     rows.append(r"Bolt-max (amortized)$^{*}$ & "
+                + f"{commitment:.0f} & ${opening:.0f}^{{*}}$ & "
                 + f"${total:.0f}^{{*}}$ & --- & ${size:.1f}^{{*}}$" + r" \\")
     tables["pcs_standalone"] = rows
     case = bolt["case"]

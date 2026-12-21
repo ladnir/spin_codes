@@ -1,11 +1,18 @@
 # Ordinary encoding, SPIN–Brakedown, and Flock
 
-The current standalone encoder timings are recorded in the
-[precomputed performance ledger](../paper/PRECOMPUTED_PERFORMANCE.md).
-At K=2^20, ordinary encoding takes 9.031 ms and transposed encoding takes
-9.289 ms; the approximate original-BAA comparison is now 3.4x. These replace
-the earlier standalone encoder timings below. The OT and standalone PCS measurements retain their separate campaigns.
-Flock uses the new integrated campaign described below; no measurements are rescaled.
+## Version 2
+
+See [Turbo performance](../paper/TURBO_PERFORMANCE.md) for the December 21
+frozen SPIN measurements. [Integrated PCS and Flock](../paper/data/turbo_applications_20261221.json)
+supply the SPIN rows. [PCS store controls](../paper/data/turbo_pcs_controls_20261221.json)
+measure the effect of changing only the output policy in a separate adapter build.
+The Ligerito rows come from [standalone PCS](../paper/data/ligerito_standalone.json)
+and [September Flock](../paper/data/flock_integrated_20260929.json).
+[The implementation appendix](../paper/implementation_appendix.tex) describes
+the full-length RS comparison. None of the integrated timings are extrapolated
+from standalone encoder throughput.
+
+## Earlier campaigns and methodology
 
 The 2026-09-17 OT integration replaces the former 8 ms tree / 50M OT/s projection
 with existing measured libOTe results: 19.531/20.625 ms per sender/receiver

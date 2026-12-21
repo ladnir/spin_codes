@@ -1,39 +1,39 @@
 \section{Applications}
 \label{sec:applications}
 
-We evaluate SPIN as a component of existing protocols.
-The three applications use different parts of its interface.
-The Silent OT measurements use the BCH--IMT instantiation. The polynomial
-commitment and Flock measurements use Turbo SPIN
-(Section~\ref{sec:turbo-spin}).
-We distinguish measured computation costs from
-projected costs and conditional security calculations.
-We compute totals, differences, and ratios from unrounded measurements.
+Silent OT uses the Turbo SPIN transpose. The polynomial commitment and
+Flock use its forward encoder. We measure each integration separately.
 
 \subsection{Pseudorandom Correlation Generation}
 \label{sec:spin-pcg}
 
 PCGs use the transposed encoder to compress pseudorandom tree outputs
-into correlation blocks. At rate $1/2$, the standalone BCH--IMT encoder maps
-$2^{21}$ input blocks to $2^{20}$ output blocks of $128$ bits in about
-$9.3$\,ms after precomputation.
-At $K=2^{18}$, in-place transposed encoding takes $1.419$\,ms,
-corresponding to about $185$ million correlation blocks per second on one core.
-This is the linear-encoding stage of OT generation. It excludes tree
+into correlation blocks. At rate $1/2$ and $K=2^{18}$, the standalone
+Turbo SPIN encoder (Table~\ref{tab:turbo-performance}) maps $2^{19}$ input
+blocks to $2^{18}$ output blocks of $128$ bits in $0.491$\,ms after
+precomputation, about $534$ million correlation blocks per second on one
+core. This is the linear-encoding stage of OT generation. It excludes tree
 expansion and output hashing.
-We also integrate SPIN into libOTe's semi-honest Silent OT path
-\cite{bcg19tworound}. In regular-noise mode, the parties reuse the full
-precomputed SPIN code and expand fresh trees for each batch.
-At $K=2^{18}$, the sender takes $2.944$\,ms per batch with VAES and
-streaming (non-temporal) output stores, or $89.0$ million hashed OTs per second on one core.
+We also integrate Turbo SPIN into libOTe's semi-honest Silent OT path
+\cite{bcg19tworound}. In regular-noise mode, the parties derive the full
+Turbo setup from a shared seed and expand fresh trees for each batch.
+At the certified length $K=2^{18}$, the sender takes $1.315$\,ms per batch
+with VAES and streaming (non-temporal) output stores, or $199$ million
+hashed OTs per second on one core; at $K=2^{20}$ it takes $6.881$\,ms,
+or $152$ million.
 The timing includes tree expansion, compression, and hashing both sender
 messages. It excludes initial setup, generation of the supplied
 base correlations, and network transport; it is local sender computation.
 Stationary mode instead retains tree seeds and refreshes a precomputed
-permutation bank; it achieves $84.5$ million hashed OTs per second.
-This heuristic refresh is outside our uniform-setup distance certificates.
+permutation bank. It produces $217.8$--$219.9$ million hashed OTs per second at
+$K=2^{15}$ to $2^{17}$, faster than regular mode at those sizes, and sends
+$5{,}000$ bytes per batch at every size from $K=2^{15}$, against
+$41$--$62$\,KB for regular mode.
+The stationary refresh is heuristic. Our distance certificates cover
+the ideal full setup at the seven stated lengths.
 Appendix~\ref{app:pcg-details} gives both modes' stage breakdowns,
-ordinary-store comparisons, and timing contracts.
+receiver times, throughput and communication across batch sizes,
+cached-store comparisons, and timing methodology.
 
 \subsection{Polynomial Commitments}
 \label{sec:spin-pcs}
@@ -58,32 +58,37 @@ respectively. The standalone PCS and Flock benchmarks fix public seeds
 $1$ and $2$ for routing and coefficients. The theorem gives no distance
 guarantee for those particular seeds. Extending the binary generator to
 $\F_{2^{128}}$ preserves minimum distance.
-For $K=2^{16}$ or $2^{18}$, one testing fold and $2045$ column samples give
+For either length, one testing fold and $2045$ column samples give
 fixed-matrix testing and evaluation error below $2^{-100}$
-\cite{diamondPosen24}. This conditional target excludes the one-time
-code-setup event and the commitment-extraction and Fiat--Shamir reductions.
+\cite{diamondPosen24}. For example, at $K=2^{16}$ the probability of a bad ideal setup or a
+testing error on a good code in one such experiment is below
+$2^{-62.3}+2^{-100}$. Reusing a code incurs the setup term once.
+This calculation excludes commitment extraction and the Fiat--Shamir
+reduction.
 
 \begin{table}[!htbp]
 \centering
-\caption{Standalone PCS at $512$\,MiB input volume. Prover time includes
-commitment and one evaluation opening. SPIN uses the conditional 100-bit
-fixed-matrix testing target; Ligerito uses its Fast100 and Slim100 profiles. Bolt uses its
-nominal 100-bit parameters.}
+\caption{Standalone PCS for $512$\,MiB. Times are in milliseconds.
+Proving includes commitment and one opening. We summarize the phases
+and total separately, so the medians need not add. SPIN uses the
+conditional 100-bit testing target, Ligerito its Fast100 and Slim100
+profiles, and Bolt its nominal 100-bit parameters.}
 \label{tab:spin-pcs-standalone}
 \small
-\begin{tabular}{@{}lrrr@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Configuration & Prover (ms) & Verify (ms) & Proof (MiB) \\
+Configuration & Commit & Open & Prove & Verify & Proof (MiB) \\
 \midrule
 \input{tables/pcs_standalone}
 \end{tabular}
 \par\smallskip
 \begin{minipage}{\linewidth}\footnotesize
-$^{*}$Estimated: measured commitment plus a calibrated opening projection;
-proof size uses a communication proxy. Both assign negligible per-opening
+$^{*}$Bolt uses a measured commitment and a projected opening. We estimate
+its proof size using a communication proxy. The projections assign negligible per-opening
 cost to the shared matrix proof (amortized limit). Bolt uses
 $\F_{2^{32}}$ inputs; the other rows use packed Boolean inputs.
-Verification was not measured. See Appendix~\ref{app:bolt-estimate}.
+We did not time Bolt verification. See Appendix~\ref{app:bolt-estimate}.
 \end{minipage}
 \end{table}
 
@@ -93,11 +98,14 @@ SPIN reuses a preallocated workspace, whereas Ligerito's internal
 allocations remain timed. It does not isolate an encoder-only substitution.
 The square SPIN shape has $R=K=2^{16}$; longer rows use
 $(R,K)=(2^{14},2^{18})$. Both encode to $1$\,GiB.
-SPIN commits and opens in $274$\,ms for the square shape.
-Longer rows reduce proof size by $31.7\%$ at the same prover time.
+For the square shape, SPIN takes $309$\,ms to commit and $75$\,ms to
+open, for $383$\,ms in total. The table retains the original streaming
+output request. With a hint that the output is cold, the same SPIN
+library proves in $303$\,ms (Appendix~\ref{app:pcs-details}).
+Longer rows reduce proof size by $31.7\%$ and take $388$\,ms.
 Ligerito~\cite{ligerito25} provides much smaller proofs ($0.5$ versus
 $18.2$\,MiB for Fast100 against square SPIN) and faster verification,
-but its prover takes $4331$\,ms, about $15.8\times$ longer.
+but its prover takes $4331$\,ms, about $11.3\times$ longer.
 
 These runs use one worker on the same Ryzen host, with boost disabled
 and a requested $4.5$\,GHz frequency. Each measured SPIN entry pools fourteen
@@ -127,12 +135,25 @@ Their conditional fixed-matrix error bounds sum to less than $2^{-102}$;
 composition with adaptive Flock claims still requires the extraction argument.
 
 For $16{,}384$ and $65{,}536$ BLAKE3-compression constraints, SPIN's measured
-prover times are $87$ and $328$\,ms, versus $215$ and $571$\,ms for Ligerito.
+prover times are $87$ and $329$\,ms, versus $215$ and $571$\,ms for Ligerito.
 These $2.48\times$ and $1.74\times$ speedups compare complete integrations
 measured in separate runs on the same host.
 At the larger workload, SPIN's proof is $10.6$\,MiB and verification takes
 $39$\,ms, versus $0.4$\,MiB and $28$\,ms for Ligerito.
-The gain therefore trades communication and verification for prover speed.
+
+At this size, SPIN commitment and opening together take $87.8$\,ms.
+The remaining $241.5$\,ms, or $73\%$ of prover time, goes to the
+surrounding Flock computation. Further gains in prover throughput
+therefore depend heavily on speeding up the outer polynomial IOP.
+When communication dominates, Ligerito's smaller proof can outweigh
+the extra prover work.
+
+One direction is to use SPIN for the large initial commitment and
+reduce the remaining claims recursively before sending the final proof.
+Ligerito~\cite{ligerito25} recursively commits to smaller polynomials,
+and Blaze~\cite{blaze25} uses code switching. A recursive SPIN design
+would have to save enough communication to justify the additional prover
+work. We have not benchmarked this composition.
 
 Both backends receive the applicable optimizations to arithmetic,
 workspace reuse, and witness processing. Prover time includes witness generation,

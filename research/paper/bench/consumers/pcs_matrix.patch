@@ -1,0 +1,182 @@
+--- a/hypercat/native/spin/ffi.cpp
++++ b/hypercat/native/spin/ffi.cpp
+@@ -3,6 +3,10 @@
+ // 128-bit transposed encoding. Every entry point catches exceptions.
+ #include <spin/Code.h>
+ #include <cstring>
++#include <optional>
++#if defined(__AVX512F__)
++#include <immintrin.h>
++#endif
+ #include <limits>
+ #include <stdexcept>
+ 
+@@ -17,6 +21,9 @@
+ // workspace retains the immutable plan and allocates only at construction.
+ struct NativeWorkspace {
+     Workspace work;
++    std::size_t plane_bytes;
++    std::optional<spin::Buffer> plane{};
++    bool staged=false;
+     spin::OutputStores stores=spin::OutputStores::Streaming;
+ };
+ 
+@@ -28,10 +35,31 @@
+ 
+ void* workspace(const void* code,Width width) noexcept {
+     if(!code) return nullptr;
+-    try { return new NativeWorkspace{static_cast<const Code*>(code)->make_workspace(width)}; }
++    try { return new NativeWorkspace{static_cast<const Code*>(code)->make_workspace(width),
++        width==Width::Bits128?byte_size(static_cast<const Code*>(code)->code_size()):0}; }
+     catch(...) { return nullptr; }
+ }
+ 
++// Keep random writes in one reusable plane. Evict to the retained matrix
++// in contiguous full lines before the next forward call reuses the plane.
++void store_plane(std::span<std::byte> out,std::span<const std::byte> plane) {
++#if defined(__AVX512F__)
++    if(reinterpret_cast<std::uintptr_t>(out.data())%64==0 && out.size()%256==0) {
++        for(std::size_t i=0;i<out.size();i+=256) {
++            auto* dst=reinterpret_cast<__m512i*>(out.data()+i);
++            const auto* src=reinterpret_cast<const __m512i*>(plane.data()+i);
++            _mm512_stream_si512(dst,  _mm512_load_si512(src));
++            _mm512_stream_si512(dst+1,_mm512_load_si512(src+1));
++            _mm512_stream_si512(dst+2,_mm512_load_si512(src+2));
++            _mm512_stream_si512(dst+3,_mm512_load_si512(src+3));
++        }
++        _mm_sfence();
++        return;
++    }
++#endif
++    std::memcpy(out.data(),plane.data(),out.size());
++}
++
+ // ni/no count B128 values (lanes per record included); the workspace width
+ // selects 128-, 256- or 512-bit records.
+ int encode(const void* code,void* work,const void* input,std::size_t ni,
+@@ -43,6 +71,14 @@
+         const auto in=std::span(static_cast<const std::byte*>(input),byte_size(ni));
+         const auto out=std::span(static_cast<std::byte*>(output),byte_size(no));
+         if(transpose) c.transpose_bytes(in,out,native.work);
++        else if(native.staged) {
++            auto plane=native.plane->bytes();
++            const auto a=reinterpret_cast<std::uintptr_t>(in.data());
++            const auto b=reinterpret_cast<std::uintptr_t>(out.data());
++            if(out.size()!=plane.size() || b%16 || (a<=b?b-a<in.size():a-b<out.size())) return 1;
++            c.forward_bytes(in,plane,native.work,spin::OutputStores::Streaming);
++            store_plane(out,plane);
++        }
+         else c.forward_bytes(in,out,native.work,native.stores);
+         return 0;
+     } catch(...) { return 1; }
+@@ -81,12 +117,25 @@
+ }
+ void hc_spin_workspace_destroy(void* work) noexcept { delete static_cast<NativeWorkspace*>(work); }
+ std::size_t hc_spin_workspace_bytes(const void* work) noexcept {
+-    return work?static_cast<const NativeWorkspace*>(work)->work.bytes():0;
++    if(!work) return 0;
++    const auto& w=*static_cast<const NativeWorkspace*>(work);
++    return w.work.bytes()+(w.plane?w.plane->allocation_bytes():0);
+ }
+ int hc_spin_workspace_set_output_stores(void* work,unsigned stores) noexcept {
+-    if(!work || stores>1) return 1;
+-    static_cast<NativeWorkspace*>(work)->stores=stores==0?
+-        spin::OutputStores::Streaming:spin::OutputStores::Cached;
++    if(!work || stores>3) return 1;
++    auto& w=*static_cast<NativeWorkspace*>(work);
++    if(stores==3) {
++        if(!w.plane_bytes) return 1;
++        try {
++            if(!w.plane) w.plane.emplace(w.plane_bytes,spin::MemoryPolicy::Automatic);
++        } catch(...) { return 1; }
++    } else {
++        // The PCS restores Streaming while opening. Keep the plane allocated
++        // so subsequent commitments do not allocate in the encoding loop.
++        w.stores=stores==0?spin::OutputStores::Streaming:
++            stores==1?spin::OutputStores::Cached:spin::OutputStores::Fresh;
++    }
++    w.staged=stores==3;
+     return 0;
+ }
+ 
+--- a/hypercat/src/spin.rs
++++ b/hypercat/src/spin.rs
+@@ -69,6 +69,11 @@
+     Streaming = 0,
+     /// Keep final output writes cached.
+     Cached = 1,
++    /// Hint that each encoding has a new, cold destination.
++    Fresh = 2,
++    /// Reuse a single plane and copy it sequentially into a cold matrix.
++    /// Only supported for 128-bit records. Allocates at policy selection.
++    Staged = 3,
+ }
+ 
+ fn set_output_stores(handle: NonNull<c_void>, stores: SpinOutputStores) -> Result<(), Error> {
+@@ -496,8 +501,18 @@
+         code.encode(&input, &mut expected, &mut work).unwrap();
+         let mut output = vec![B128::ZERO; expected.len() + 12];
+         let aligned = 4 + (4 - (output.as_ptr() as usize / 16) % 4) % 4;
+-        for policy in [SpinOutputStores::Cached, SpinOutputStores::Streaming] {
++        let original = work.bytes();
++        for policy in [
++            SpinOutputStores::Cached,
++            SpinOutputStores::Fresh,
++            SpinOutputStores::Staged,
++            SpinOutputStores::Streaming,
++            SpinOutputStores::Staged,
++        ] {
+             work.set_output_stores(policy).unwrap();
++            if policy == SpinOutputStores::Staged {
++                assert!(work.bytes() >= original + 16 * code.length());
++            }
+             for offset in [aligned, aligned + 1] {
+                 output.fill(B128::new(u128::MAX));
+                 let active = &mut output[offset..offset + expected.len()];
+--- a/hypercat/src/pcs/brakedown/packed/spin_layout.rs
++++ b/hypercat/src/pcs/brakedown/packed/spin_layout.rs
+@@ -81,6 +81,10 @@
+     pub fn set_commit_output_stores(&mut self, stores: SpinOutputStores) -> Result<(), Error> {
+         if let Some(wide) = self.wide.as_mut() {
+             wide.set_output_stores(stores)?;
++        } else if stores == SpinOutputStores::Staged {
++            // Allocate once at selection. Opening uses this worker too.
++            self.proof.workers[0].set_output_stores(stores)?;
++            self.proof.workers[0].set_output_stores(SpinOutputStores::Streaming)?;
+         }
+         // The narrow encoder shares its workspace with opening. Apply its
+         // requested policy only for the commitment batch, then restore it.
+--- a/exploration/haraka-commit-bench/src/bin/spin_pipeline.rs
++++ b/exploration/haraka-commit-bench/src/bin/spin_pipeline.rs
+@@ -823,7 +823,8 @@
+         "commit" | "encode" | "tree" | "profile" | "prove" | "pcs-profile" | "open"
+     ));
+     assert!(matches!(c.lanes, 1 | 2 | 4));
+-    assert!(matches!(c.output_stores.as_str(), "streaming" | "cached"));
++    assert!(matches!(c.output_stores.as_str(), "streaming" | "cached" | "fresh" | "staged"));
++    assert!(c.lanes == 1 || c.output_stores != "staged");
+     assert!(c.iterations > 0 && c.samples > 0);
+     c
+ }
+@@ -931,6 +932,10 @@
+     let mut work = EncoderWorkspace::new::<W>(&code)?;
+     work.set_output_stores(if c.output_stores == "cached" {
+         SpinOutputStores::Cached
++    } else if c.output_stores == "fresh" {
++        SpinOutputStores::Fresh
++    } else if c.output_stores == "staged" {
++        SpinOutputStores::Staged
+     } else {
+         SpinOutputStores::Streaming
+     })?;
+@@ -1555,6 +1560,10 @@
+     let mut wide = EncoderWorkspace::new::<W>(pcs.code())?;
+     wide.set_output_stores(if c.output_stores == "cached" {
+         SpinOutputStores::Cached
++    } else if c.output_stores == "fresh" {
++        SpinOutputStores::Fresh
++    } else if c.output_stores == "staged" {
++        SpinOutputStores::Staged
+     } else {
+         SpinOutputStores::Streaming
+     })?;

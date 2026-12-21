@@ -1,0 +1,164 @@
+--- a/libOTe/Tools/Pprf/StationaryPprf.h
++++ b/libOTe/Tools/Pprf/StationaryPprf.h
+@@ -128,13 +128,7 @@
+ 				const auto offset = j * treeSize;
+ #ifdef ENABLE_AVX512
+ 				if (stream && !(reinterpret_cast<std::uintptr_t>(out + offset) & 63))
+-					{
+-					const auto sum = stationaryTreeLeaves<true, ClearLow>(aes, yk, zk, share + offset, out + offset, treeSize);
+-					// The receiver immediately reads the punctured element.
+-					if constexpr (ClearLow)
+-						_mm_mfence();
+-					perTree(j, sum);
+-				}
++					perTree(j, stationaryTreeLeaves<true, ClearLow>(aes, yk, zk, share + offset, out + offset, treeSize));
+ 				else
+ 					perTree(j, stationaryTreeLeaves<false, ClearLow>(aes, yk, zk, share + offset, out + offset, treeSize));
+ #else
+@@ -142,7 +136,11 @@
+ #endif
+ 			}
+ #ifdef ENABLE_AVX512
+-			if (stream) _mm_sfence();
++			if (stream) {
++				// The packed receiver reads its punctures after the complete batch.
++				if constexpr (ClearLow) _mm_mfence();
++				else _mm_sfence();
++			}
+ #endif
+ #else
+ 			for (u64 j = 0; j < numTrees; ++j)
+@@ -470,8 +468,24 @@
+ 				// Same values as the generic loop below: the punctured leaf
+ 				// absorbs the XOR of tree j's refreshed leaves.
+ 				block* out = std::to_address(output.begin());
+-				pprf::stationaryBlockLeafRefresh<ClearLow>(aes, mShare.data(), out, numTrees, treeSize,
+-					[&](u64 j, block sum) { out[j * treeSize + points[j]] ^= sum; }, stream);
++				if (ClearLow && stream)
++				{
++					// Save the sums in the as-yet unused receive buffer. A single
++					// fence then orders every streamed tree before its readback.
++					pprf::stationaryBlockLeafRefresh<ClearLow>(aes, mShare.data(), out, numTrees, treeSize,
++						[&](u64 j, block x) { std::memcpy(buffer.data() + j * sizeof(block), &x, sizeof(x)); }, true);
++					for (u64 j = 0; j < numTrees; ++j)
++					{
++						block x;
++						std::memcpy(&x, buffer.data() + j * sizeof(block), sizeof(x));
++						out[j * treeSize + points[j]] ^= x;
++					}
++				}
++				else
++				{
++					pprf::stationaryBlockLeafRefresh<ClearLow>(aes, mShare.data(), out, numTrees, treeSize,
++						[&](u64 j, block x) { out[j * treeSize + points[j]] ^= x; });
++				}
+ 			}
+ 			else
+ 			for (u64 j = 0; j < numTrees; ++j) {
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
+@@ -311,6 +311,9 @@
+         {
+             SpinCode::reserveExpansion(mB, mNoiseVecSize, mNoiseDist);
+ #if defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512)
++            // Give the stationary seed cache the same page hints as the output.
++            if (mNoiseDist == SdNoiseDistribution::Stationary && mNoiseVecSize >= (u64(1) << 21))
++                SpinCode::reserveExpansion(std::get<1>(mGenVar).mShare, mNoiseVecSize, mNoiseDist);
+             // At 32 MiB, cached leaves evict the transpose workspace on Zen 4.
+             if (mNoiseVecSize >= (u64(1) << 21))
+                 std::visit([](auto& g) { g.mStreamLeaves = true; }, mGenVar);
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
+@@ -340,7 +340,14 @@
+ 		mA = {};
+ #ifdef ENABLE_SPIN
+         if (mLpnMultType == MultType::Spin)
++        {
+             SpinCode::reserveExpansion(mA, mNoiseVecSize, mNoiseDist);
++#if defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512)
++            // Give the stationary seed cache the same page hints as the output.
++            if (mNoiseDist == SdNoiseDistribution::Stationary && mNoiseVecSize >= (u64(1) << 21))
++                SpinCode::reserveExpansion(std::get<1>(mGenVar).mShare, mNoiseVecSize, mNoiseDist);
++#endif
++        }
+ #endif
+ 		mEncodeTemp = {};
+ 		mMalCheckOts = {};
+@@ -694,6 +701,60 @@
+ #ifdef OC_ENABLE_VAES
+ 	namespace
+ 	{
++#if defined(ENABLE_SPIN) && defined(ENABLE_AVX512) && defined(ENABLE_BMI2) && (defined(__x86_64__) || defined(_M_X64))
++		OC_NOINLINE void hashReceiverStreaming(const AES& aes, const block* input,
++			block* output, BitVector& choices, u64 count)
++		{
++			const pprfVaes::ZmmKey key(aes);
++			const auto one = _mm512_set1_epi64(1);
++			const block mask = AllOneBlock ^ OneBlock;
++			// Peel up to three blocks to reach the next cache line. The bit
++			// vector still starts at bit zero, so carry the peel across words.
++			const u64 peel = ((64 - (reinterpret_cast<std::uintptr_t>(output) & 63)) & 63) / sizeof(block);
++			u32 carry = 0;
++			for (u64 i = 0; i < peel; ++i) {
++				const auto raw = input[i];
++				carry |= u32(raw.testc(OneBlock)) << i;
++				output[i] = aes.hashBlock(raw & mask);
++			}
++			auto* bits = choices.data();
++			u64 i = peel;
++			for (; i + 32 <= count; i += 32) {
++				__m512i x[8], a[8];
++				u64 flags = 0;
++				for (u64 j = 0; j < 8; ++j) {
++					const auto raw = _mm512_loadu_si512(input + i + 4*j);
++					flags |= u64(_mm512_test_epi64_mask(raw, one)) << (8*j);
++					x[j] = pprfVaes::leafOutput<true>(raw);
++					a[j] = _mm512_xor_si512(x[j], key.k[0]);
++				}
++				// PEXT selects the low 64-bit lane of each 128-bit block.
++				const u64 packed = (_pext_u64(flags, 0x5555555555555555ULL) << peel) | carry;
++				const u32 word = u32(packed);
++				std::memcpy(bits, &word, sizeof(word));
++				bits += sizeof(word);
++				carry = u32(packed >> 32);
++				for (u64 k = 1; k < 10; ++k)
++					for (u64 j = 0; j < 8; ++j)
++						a[j] = _mm512_aesenc_epi128(a[j], key.k[k]);
++				for (u64 j = 0; j < 8; ++j) {
++					const auto y = _mm512_xor_si512(_mm512_aesenclast_epi128(a[j], key.k[10]), x[j]);
++					_mm512_stream_si512(reinterpret_cast<__m512i*>(output + i + 4*j), y);
++				}
++			}
++			// Finish streaming before cached tail stores and caller readback.
++			_mm_sfence();
++			for (u64 j = 0; j < peel; ++j)
++				choices[i - peel + j] = (carry >> j) & 1;
++			for (; i < count; ++i) {
++				const block raw = input[i];
++				choices[i] = raw.testc(OneBlock);
++				output[i] = aes.hashBlock(raw & mask);
++			}
++		}
++
++#endif
++
+ 		// Each YMM register holds two received blocks. Extract their choice bits,
+ 		// clear those bits and compute AES(x) ^ x before writing either message.
+ 		OC_FORCEINLINE void hashReceiverVaes(const AES& aes, const block* input,
+@@ -761,6 +822,16 @@
+ 			block mask = OneBlock ^ AllOneBlock;
+ 
+ #ifdef OC_ENABLE_VAES
++#if defined(ENABLE_SPIN) && defined(ENABLE_AVX512) && defined(ENABLE_BMI2) && (defined(__x86_64__) || defined(_M_X64))
++			// Streaming a large, separate result avoids allocating the output in
++			// cache between batches. Keep in-place and small hashes on the YMM path.
++			if (mLpnMultType == MultType::Spin && mRequestNumOts >= (u64(1) << 20) && m != r)
++			{
++				hashReceiverStreaming(mAesFixedKey, r, m, choices, mRequestNumOts);
++				setTimePoint("recver.expand.CopyHash");
++				return;
++			}
++#endif
+ 			i = mRequestNumOts / 16 * 16;
+ 			if (i)
+ 			{

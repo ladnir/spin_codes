@@ -1,0 +1,225 @@
+--- a/libOTe/Tools/Pprf/RegularPprf.h
++++ b/libOTe/Tools/Pprf/RegularPprf.h
+@@ -236,7 +236,7 @@
+ 			}
+ 		}
+ 
+-		template<u64 NP>
++		template<u64 NP, bool NT = false>
+ 		OC_FORCEINLINE void leafStep(const ZmmKey& k0, const ZmmKey& k1,
+ 			const AlignedArray<block, 8>* parents, block* o,
+ 			__m512i (&s0)[2], __m512i (&s1)[2])
+@@ -249,23 +249,36 @@
+ 			for (u64 c = 0; c < C; ++c)
+ 			{
+ 				const u64 q = c / 2, v = c % 2;
+-				_mm512_storeu_si512(o + 16 * q + 4 * v, a[c]);
+-				_mm512_storeu_si512(o + 16 * q + 8 + 4 * v, b[c]);
++				if constexpr (NT) {
++					_mm512_stream_si512(reinterpret_cast<__m512i*>(o + 16 * q + 4 * v), a[c]);
++					_mm512_stream_si512(reinterpret_cast<__m512i*>(o + 16 * q + 8 + 4 * v), b[c]);
++				} else {
++					_mm512_storeu_si512(o + 16 * q + 4 * v, a[c]);
++					_mm512_storeu_si512(o + 16 * q + 8 + 4 * v, b[c]);
++				}
+ 				s0[v] = _mm512_xor_si512(s0[v], a[c]);
+ 				s1[v] = _mm512_xor_si512(s1[v], b[c]);
+ 			}
+ 		}
+ 
+ 		OC_FORCEINLINE void leafLevel(const ZmmKey& k0, const ZmmKey& k1,
+-			const AlignedArray<block, 8>* parents, block* out, u64 width, block* sum0, block* sum1)
++			const AlignedArray<block, 8>* parents, block* out, u64 width, block* sum0, block* sum1, bool stream = false)
+ 		{
+ 			__m512i s0[2] = { _mm512_loadu_si512(sum0), _mm512_loadu_si512(sum0 + 4) };
+ 			__m512i s1[2] = { _mm512_loadu_si512(sum1), _mm512_loadu_si512(sum1 + 4) };
+-			u64 p = 0;
+-			for (; p + 2 <= width; p += 2)
+-				leafStep<2>(k0, k1, parents + p, out + 16 * p, s0, s1);
+-			if (p < width)
+-				leafStep<1>(k0, k1, parents + p, out + 16 * p, s0, s1);
++			auto emit = [&]<bool NT>() {
++				u64 p = 0;
++				for (; p + 2 <= width; p += 2)
++					leafStep<2, NT>(k0, k1, parents + p, out + 16 * p, s0, s1);
++				if (p < width)
++					leafStep<1, NT>(k0, k1, parents + p, out + 16 * p, s0, s1);
++			};
++			if (stream && !(reinterpret_cast<std::uintptr_t>(out) & 63)) {
++				emit.template operator()<true>();
++				_mm_sfence();
++			} else {
++				emit.template operator()<false>();
++			}
+ 			_mm512_storeu_si512(sum0, s0[0]); _mm512_storeu_si512(sum0 + 4, s0[1]);
+ 			_mm512_storeu_si512(sum1, s1[0]); _mm512_storeu_si512(sum1 + 4, s1[1]);
+ 		}
+@@ -477,11 +490,15 @@
+ 
+ 		// Keep the full leaf kernel out of the sender and receiver expansion loops.
+ 		OC_NOINLINE inline std::array<block, 2> fullLeafLevel(
+-			span<const AlignedArray<block, 8>> parents, block* dest)
++			span<const AlignedArray<block, 8>> parents, block* dest, [[maybe_unused]] bool stream = false)
+ 		{
+ 			alignas(64) std::array<block, 8> left{}, right{};
+ 			leafLevel(leafKey<0, true>(), leafKey<1, true>(), parents.data(), dest,
+-				parents.size(), left.data(), right.data());
++				parents.size(), left.data(), right.data()
++#ifdef ENABLE_AVX512
++				, stream
++#endif
++			);
+ 			return { fold8(left.data()), fold8(right.data()) };
+ 		}
+ 
+@@ -761,6 +778,8 @@
+ 
+ 		// the number of leaves in a single tree.
+ 		u64 mDomain = 0;
++		// The producer may opt in when complete leaves are consumed in bulk.
++		bool mStreamLeaves = false;
+ 
+ 		// the depth of each tree.
+ 		u64 mDepth = 0;
+@@ -800,6 +819,7 @@
+ 		{
+ 			auto depth = pprf::validateConfigure(domainSize, pointCount);
+ 			mDomain = domainSize;
++			mStreamLeaves = false;
+ 			mDepth = depth;
+ 			mPntCount = pointCount;
+ 
+@@ -1204,7 +1224,8 @@
+ 						block leftAccumulator = ZeroBlock;
+ 						block rightAccumulator = ZeroBlock;
+ #ifdef OC_ENABLE_VAES
+-						const auto sums = pprfVaes::fullLeafLevel(parents, dest);
++						const auto sums = pprfVaes::fullLeafLevel(parents, dest,
++							mStreamLeaves && Format == PprfOutputFormat::ByPhysicalIndex);
+ 						leftAccumulator ^= sums[0];
+ 						rightAccumulator ^= sums[1];
+ 						nativeLeaf += 16 * parents.size();
+--- a/libOTe/Tools/Pprf/StationaryPprf.h
++++ b/libOTe/Tools/Pprf/StationaryPprf.h
+@@ -37,6 +37,7 @@
+ 		// hash of AES::hashBlocks, returning the XOR of all n outputs. Eight
+ 		// independent AES chains per step keep both AES units busy (512-bit:
+ 		// 32 blocks, 256-bit: 16 blocks); keys are broadcast once per batch.
++		template<bool NT = false>
+ 		OC_FORCEINLINE block stationaryTreeLeaves(
+ 			const AES& aes, const pprfVaes::YmmKey& yk,
+ #ifdef ENABLE_AVX512
+@@ -50,13 +51,23 @@
+ 			__m512i zsum0 = _mm512_setzero_si512(), zsum1 = _mm512_setzero_si512();
+ 			for (; i + 32 <= n; i += 32)
+ 			{
+-				__m512i x[8], a[8];
++				if constexpr (NT) {
++                    constexpr u64 ahead = 8;
++                    if (n - i >= ahead + 32)
++                        STATIONARY_PPRF_SIMD8(c, _mm_prefetch(
++                            reinterpret_cast<const char*>(in + i + ahead + 4*c), _MM_HINT_NTA));
++                }
++                __m512i x[8], a[8];
+ 				STATIONARY_PPRF_SIMD8(c, x[c] = _mm512_loadu_si512(in + i + 4 * c));
+ 				STATIONARY_PPRF_SIMD8(c, a[c] = _mm512_xor_si512(x[c], zk.k[0]));
+ 				for (u64 r = 1; r < 10; ++r)
+ 					STATIONARY_PPRF_SIMD8(c, a[c] = _mm512_aesenc_epi128(a[c], zk.k[r]));
+ 				STATIONARY_PPRF_SIMD8(c, a[c] = _mm512_xor_si512(_mm512_aesenclast_epi128(a[c], zk.k[10]), x[c]));
+-				STATIONARY_PPRF_SIMD8(c, _mm512_storeu_si512(out + i + 4 * c, a[c]));
++				if constexpr (NT) {
++					STATIONARY_PPRF_SIMD8(c, _mm512_stream_si512(reinterpret_cast<__m512i*>(out + i + 4 * c), a[c]));
++				} else {
++					STATIONARY_PPRF_SIMD8(c, _mm512_storeu_si512(out + i + 4 * c, a[c]));
++				}
+ 				// 0x96 = three-way XOR.
+ 				zsum0 = _mm512_ternarylogic_epi64(zsum0, a[0], a[2], 0x96);
+ 				zsum1 = _mm512_ternarylogic_epi64(zsum1, a[1], a[3], 0x96);
+@@ -103,7 +114,7 @@
+ 		// and chains stay on the stack, out of the caller's coroutine frame.
+ 		template<typename PerTree>
+ 		OC_NOINLINE void stationaryBlockLeafRefresh(const AES& aes,
+-			const block* share, block* out, u64 numTrees, u64 treeSize, PerTree&& perTree)
++			const block* share, block* out, u64 numTrees, u64 treeSize, PerTree&& perTree, [[maybe_unused]] bool stream = false)
+ 		{
+ #ifdef OC_ENABLE_VAES
+ 			const pprfVaes::YmmKey yk(aes);
+@@ -113,12 +124,18 @@
+ 			for (u64 j = 0; j < numTrees; ++j)
+ 			{
+ 				const auto offset = j * treeSize;
+-				perTree(j, stationaryTreeLeaves(aes, yk,
+ #ifdef ENABLE_AVX512
+-					zk,
++				if (stream && !(reinterpret_cast<std::uintptr_t>(out + offset) & 63))
++					perTree(j, stationaryTreeLeaves<true>(aes, yk, zk, share + offset, out + offset, treeSize));
++				else
++					perTree(j, stationaryTreeLeaves<false>(aes, yk, zk, share + offset, out + offset, treeSize));
++#else
++				perTree(j, stationaryTreeLeaves<false>(aes, yk, share + offset, out + offset, treeSize));
+ #endif
+-					share + offset, out + offset, treeSize));
+ 			}
++#ifdef ENABLE_AVX512
++			if (stream) _mm_sfence();
++#endif
+ #else
+ 			for (u64 j = 0; j < numTrees; ++j)
+ 			{
+@@ -150,11 +167,13 @@
+ 		u64 mExpandCounter = 0;
+ 
+ 		bool mExpanded = false;
++		bool mStreamLeaves = false;
+ 
+ 
+ 		void configure(u64 domainSize, u64 pointCount) override
+ 		{
+ 			mExpanded = false;
++			mStreamLeaves = false;
+ 			mExpandCounter = 0;
+ 			mShare.clear();
+ 			mSender.configure(domainSize, pointCount);
+@@ -236,7 +255,7 @@
+ 					numTrees, treeSize, [&](u64 j, block sum) {
+ 						const block msg = sum ^ value[j];
+ 						std::memcpy(buffer.data() + j * sizeof(block), &msg, sizeof(block));
+-					});
++					}, mStreamLeaves);
+ 				co_await chl.send(std::move(buffer));
+ 				co_return;
+ 			}
+--- a/libOTe/Tools/Spin/SpinCode.h
++++ b/libOTe/Tools/Spin/SpinCode.h
+@@ -26,11 +26,11 @@
+ public:
+     // Called once on the empty expansion vector during configuration.
+     // Regular OT benefits from full cache lines on the in-place transpose.
+-    // Stationary OT also streams cached leaves and keeps its native layout.
++    // Large stationary sender batches also use aligned streaming stores.
+     static void reserveExpansion(AlignedUnVector<block>& v, u64 n, SdNoiseDistribution noise) {
+         if (n < (u64(1) << 19))
+             return;
+-        if (noise == SdNoiseDistribution::Regular)
++        if (noise == SdNoiseDistribution::Regular || n >= (u64(1) << 21))
+             v.reserveEmptyAligned<64>(n);
+         else
+             v.reserve(n);
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
+@@ -308,7 +308,15 @@
+ 		mB = {};
+ #ifdef ENABLE_SPIN
+         if (mLpnMultType == MultType::Spin)
++        {
+             SpinCode::reserveExpansion(mB, mNoiseVecSize, mNoiseDist);
++#if defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512)
++            // At 32 MiB, cached leaves evict the transpose workspace on Zen 4.
++            // The receiver still needs its leaves for in-place choice packing.
++            if (mNoiseVecSize >= (u64(1) << 21))
++                std::visit([](auto& g) { g.mStreamLeaves = true; }, mGenVar);
++#endif
++        }
+ #endif
+ 		mEncodeTemp = {};
+ 		mDelta.reset();

@@ -1,0 +1,14 @@
+--- a/frontend/SpinOtBench.cpp
++++ b/frontend/SpinOtBench.cpp
+@@ -80,6 +80,11 @@
+     r.configure(k,2,1,SilentSecType::SemiHonest,noise,MultType::Spin);
+     s.mSpin.emplace(k,s.mCodeSeed,s.mNoiseDist);
+     r.mSpin.emplace(k,r.mCodeSeed,r.mNoiseDist);
++    if (cmd.isSet("streamScratch")) {
++        if (regular) throw std::invalid_argument("-streamScratch requires stationary OT");
++        s.mSpin->setBankedScratchPolicy(spin::BankedScratchPolicy::Streaming);
++        r.mSpin->setBankedScratchPolicy(spin::BankedScratchPolicy::Streaming);
++    }
+     if(cmd.isSet("shared")) {
+         require(regular);
+         auto full=std::make_shared<const spin::PreparedEncoder>(s.mSpin->encoder().specification());

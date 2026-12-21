@@ -1,0 +1,70 @@
+--- a/libOTe/Tools/Spin/SpinCode.h
++++ b/libOTe/Tools/Spin/SpinCode.h
+@@ -10,6 +10,10 @@
+ #include <optional>
+ #include <variant>
+ #include <stdexcept>
++#if defined(__linux__)
++#include <sys/mman.h>
++#include <unistd.h>
++#endif
+ 
+ namespace osuCrypto {
+ 
+@@ -20,6 +24,30 @@
+ // heuristic refresh. SpinConfigure (ConfigureCode.h) picks the noise.
+ class SpinCode {
+ public:
++    // Called once on the empty expansion vector during configuration.
++    // Regular OT benefits from full cache lines on the in-place transpose.
++    // Stationary OT also streams cached leaves and keeps its native layout.
++    static void reserveExpansion(AlignedUnVector<block>& v, u64 n, SdNoiseDistribution noise) {
++        if (n < (u64(1) << 19))
++            return;
++        if (noise == SdNoiseDistribution::Regular)
++            v.reserveEmptyAligned<64>(n);
++        else
++            v.reserve(n);
++#if defined(__linux__) && defined(MADV_HUGEPAGE)
++        // Only advise complete pages owned by this allocation. No dependency
++        // on the kernel granting the request.
++        const auto page = sysconf(_SC_PAGESIZE);
++        if (page > 0) {
++            const auto ptr = reinterpret_cast<std::uintptr_t>(v.data());
++            const auto begin = (ptr + page - 1) / page * page;
++            const auto end = (ptr + n * sizeof(block)) / page * page;
++            if (end > begin)
++                (void)madvise(reinterpret_cast<void*>(begin), end - begin, MADV_HUGEPAGE);
++        }
++#endif
++    }
++
+     // K for a request: the next multiple of 128, at least 8192 so the noise
+     // configuration has room for its partitions. Not tied to the distance
+     // certificates, which cover K = 2^14, 2^16, ..., 2^26.
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
+@@ -306,6 +306,10 @@
+         mSpin.reset();
+ #endif
+ 		mB = {};
++#ifdef ENABLE_SPIN
++        if (mLpnMultType == MultType::Spin)
++            SpinCode::reserveExpansion(mB, mNoiseVecSize, mNoiseDist);
++#endif
+ 		mEncodeTemp = {};
+ 		mDelta.reset();
+ 		mMalCheckOts = {};
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
+@@ -338,6 +338,10 @@
+ #endif
+ 		mC = {};
+ 		mA = {};
++#ifdef ENABLE_SPIN
++        if (mLpnMultType == MultType::Spin)
++            SpinCode::reserveExpansion(mA, mNoiseVecSize, mNoiseDist);
++#endif
+ 		mEncodeTemp = {};
+ 		mMalCheckOts = {};
+ 		mMalCheckChoice = {};

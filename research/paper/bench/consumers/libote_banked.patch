@@ -1,0 +1,84 @@
+--- a/libOTe/Tools/Spin/SpinCode.h
++++ b/libOTe/Tools/Spin/SpinCode.h
+@@ -24,13 +24,18 @@
+ // heuristic refresh. SpinConfigure (ConfigureCode.h) picks the noise.
+ class SpinCode {
+ public:
++    // A stationary batch also scans a seed vector of nearly the same size.
++    static constexpr u64 streamBlocks(SdNoiseDistribution noise) {
++        return u64(1) << (noise == SdNoiseDistribution::Stationary ? 20 : 21);
++    }
++
+     // Called once on the empty expansion vector during configuration.
+     // Regular OT benefits from full cache lines on the in-place transpose.
+     // Large stationary sender batches also use aligned streaming stores.
+     static void reserveExpansion(AlignedUnVector<block>& v, u64 n, SdNoiseDistribution noise) {
+         if (n < (u64(1) << 19))
+             return;
+-        if (noise == SdNoiseDistribution::Regular || n >= (u64(1) << 21))
++        if (noise == SdNoiseDistribution::Regular || n >= streamBlocks(noise))
+             v.reserveEmptyAligned<64>(n);
+         else
+             v.reserve(n);
+@@ -69,6 +74,14 @@
+         , mBlocks(encoder().make_workspace())
+     {}
+ 
++    // Applies to the owned bank and persists across in-place refreshes.
++    void setBankedScratchPolicy(spin::BankedScratchPolicy policy) {
++        if (auto* owned = std::get_if<spin::PreparedEncoder>(&mEncoder))
++            owned->setBankedScratchPolicy(policy);
++        else
++            throw std::invalid_argument("Shared full SPIN encoders have no banked scratch policy");
++    }
++
+     // Share a regular map across parties or workers. Each handle owns its scratch.
+     explicit SpinCode(std::shared_ptr<const spin::PreparedEncoder> full)
+         : mEncoder(std::move(full)), mBlocks(checkedFull().make_workspace())
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
+@@ -312,10 +312,10 @@
+             SpinCode::reserveExpansion(mB, mNoiseVecSize, mNoiseDist);
+ #if defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512)
+             // Give the stationary seed cache the same page hints as the output.
+-            if (mNoiseDist == SdNoiseDistribution::Stationary && mNoiseVecSize >= (u64(1) << 21))
++            if (mNoiseDist == SdNoiseDistribution::Stationary && mNoiseVecSize >= SpinCode::streamBlocks(mNoiseDist))
+                 SpinCode::reserveExpansion(std::get<1>(mGenVar).mShare, mNoiseVecSize, mNoiseDist);
+-            // At 32 MiB, cached leaves evict the transpose workspace on Zen 4.
+-            if (mNoiseVecSize >= (u64(1) << 21))
++            // Large expansions evict the transpose workspace on Zen 4.
++            if (mNoiseVecSize >= SpinCode::streamBlocks(mNoiseDist))
+                 std::visit([](auto& g) { g.mStreamLeaves = true; }, mGenVar);
+ #endif
+         }
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
+@@ -344,7 +344,7 @@
+             SpinCode::reserveExpansion(mA, mNoiseVecSize, mNoiseDist);
+ #if defined(OC_ENABLE_VAES) && defined(ENABLE_AVX512)
+             // Give the stationary seed cache the same page hints as the output.
+-            if (mNoiseDist == SdNoiseDistribution::Stationary && mNoiseVecSize >= (u64(1) << 21))
++            if (mNoiseDist == SdNoiseDistribution::Stationary && mNoiseVecSize >= SpinCode::streamBlocks(mNoiseDist))
+                 SpinCode::reserveExpansion(std::get<1>(mGenVar).mShare, mNoiseVecSize, mNoiseDist);
+ #endif
+         }
+@@ -566,8 +566,8 @@
+ 		}
+ 		if (clearedLeaves)
+ 		{
+-			// Match the sender's 32 MiB streaming threshold on Zen 4.
+-			const bool stream = mNoiseVecSize >= (u64(1) << 21);
++			// Use the same streaming threshold as the sender.
++			const bool stream = mNoiseVecSize >= SpinCode::streamBlocks(mNoiseDist);
+ 			if (mGenVar.index() == 0)
+ 				co_await std::get<0>(mGenVar).expandImpl<true>(chl, mA, mPprfFormat, true, mNumThreads, {}, stream);
+ 			else
+@@ -825,7 +825,7 @@
+ #if defined(ENABLE_SPIN) && defined(ENABLE_AVX512) && defined(ENABLE_BMI2) && (defined(__x86_64__) || defined(_M_X64))
+ 			// Streaming a large, separate result avoids allocating the output in
+ 			// cache between batches. Keep in-place and small hashes on the YMM path.
+-			if (mLpnMultType == MultType::Spin && mRequestNumOts >= (u64(1) << 20) && m != r)
++			if (mLpnMultType == MultType::Spin && mRequestNumOts >= SpinCode::streamBlocks(mNoiseDist) / 2 && m != r)
+ 			{
+ 				hashReceiverStreaming(mAesFixedKey, r, m, choices, mRequestNumOts);
+ 				setTimePoint("recver.expand.CopyHash");

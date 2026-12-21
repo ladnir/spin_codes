@@ -1,0 +1,104 @@
+--- a/libOTe/Tools/Pprf/RegularPprf.h
++++ b/libOTe/Tools/Pprf/RegularPprf.h
+@@ -306,7 +306,7 @@
+ 
+ 		// Both children of a parent have the same live width because the domain is even.
+ 		// Hash all eight lanes for each correction, then store only the live leaves.
+-		template<u64 NP>
++		template<u64 NP, bool ClearLow = false, bool Four = false>
+ 		OC_FORCEINLINE void compactLeafStep(const ZmmKey& k0, const ZmmKey& k1,
+ 			const AlignedArray<block, 8>* parents, block*& out, u64 firstParent,
+ 			u64 fullLanes, u64 extraParents, __m512i& sum0, __m512i& sum1)
+@@ -317,16 +317,16 @@
+ 			hashLeafChains(k0, k1, x, left, right);
+ 			for (u64 q = 0; q < NP; ++q)
+ 			{
+-				const u64 live = fullLanes + (firstParent + q < extraParents);
++				const u64 live = Four ? 4 : fullLanes + (firstParent + q < extraParents);
+ 				assert(live >= 4 && live <= 8);
+-				const __mmask8 mask = static_cast<__mmask8>((1u << (2 * (live - 4))) - 1);
++				[[maybe_unused]] const __mmask8 mask = static_cast<__mmask8>((1u << (2 * (live - 4))) - 1);
+ 				sum0 = _mm512_ternarylogic_epi64(sum0, left[2 * q], left[2 * q + 1], 0x96);
+ 				sum1 = _mm512_ternarylogic_epi64(sum1, right[2 * q], right[2 * q + 1], 0x96);
+-				_mm512_storeu_si512(out, left[2 * q]);
+-				_mm512_mask_storeu_epi64(out + 4, mask, left[2 * q + 1]);
++				_mm512_storeu_si512(out, leafOutput<ClearLow>(left[2 * q]));
++				if constexpr (!Four) _mm512_mask_storeu_epi64(out + 4, mask, leafOutput<ClearLow>(left[2 * q + 1]));
+ 				out += live;
+-				_mm512_storeu_si512(out, right[2 * q]);
+-				_mm512_mask_storeu_epi64(out + 4, mask, right[2 * q + 1]);
++				_mm512_storeu_si512(out, leafOutput<ClearLow>(right[2 * q]));
++				if constexpr (!Four) _mm512_mask_storeu_epi64(out + 4, mask, leafOutput<ClearLow>(right[2 * q + 1]));
+ 				out += live;
+ 			}
+ 		}
+@@ -672,7 +672,7 @@
+ #undef REGULAR_PPRF_STORE_HASH
+ 		}
+ 
+-		template<bool CacheLeafKeys = false, typename Iter, typename Sums, typename CoeffCtx>
++		template<bool CacheLeafKeys = false, bool ClearLow = false, bool Tiled = false, typename Iter, typename Sums, typename CoeffCtx>
+ 		OC_FORCEINLINE u64 hashPhysicalBlockLeaves(span<AlignedArray<block, 8>> parents,
+ 			u64 domain, Iter output, Sums& leafSums, CoeffCtx& ctx)
+ 		{
+@@ -695,11 +695,17 @@
+ #ifdef ENABLE_AVX512
+ 				__m512i sum0 = _mm512_setzero_si512(), sum1 = _mm512_setzero_si512();
+ 				u64 p = 0;
++				// In the four-lane suffix, store exactly one vector per side.
++				// Keep both vectors in the correction sum even there.
++				const u64 mixed = Tiled && fullLanes == 4 ? partialSize / 2 : parents.size();
++				for (; p < mixed && p + 2 <= parents.size(); p += 2)
++					pprfVaes::compactLeafStep<2, ClearLow>(k0, k1, parents.data() + p, dest,
++						p, fullLanes, partialSize / 2, sum0, sum1);
+ 				for (; p + 2 <= parents.size(); p += 2)
+-					pprfVaes::compactLeafStep<2>(k0, k1, parents.data() + p, dest,
++					pprfVaes::compactLeafStep<2, ClearLow, true>(k0, k1, parents.data() + p, dest,
+ 						p, fullLanes, partialSize / 2, sum0, sum1);
+ 				if (p < parents.size())
+-					pprfVaes::compactLeafStep<1>(k0, k1, parents.data() + p, dest,
++					pprfVaes::compactLeafStep<1, ClearLow>(k0, k1, parents.data() + p, dest,
+ 						p, fullLanes, partialSize / 2, sum0, sum1);
+ 				leafSums[0] ^= pprfVaes::fold4(sum0);
+ 				leafSums[1] ^= pprfVaes::fold4(sum1);
+@@ -1211,7 +1217,7 @@
+ 					if constexpr (std::is_same_v<F, block> && Format == PprfOutputFormat::ByPhysicalIndex)
+ 					{
+ 						// Reuse the public broadcast schedules across sender trees.
+-						nativeLeaf = pprf::hashPhysicalBlockLeaves<true>(parents, mDomain,
++						nativeLeaf = pprf::hashPhysicalBlockLeaves<true, false, Tile>(parents, mDomain,
+ 							output.begin() + row * mDomain, leafSums, ctx);
+ 						return;
+ 					}
+@@ -1812,7 +1818,7 @@
+ 				auto generateGeneric = [&] {
+ 					if constexpr (std::is_same_v<F, block> && Format == PprfOutputFormat::ByPhysicalIndex)
+ 					{
+-						nativeLeaf = pprf::hashPhysicalBlockLeaves(parents, mDomain,
++						nativeLeaf = pprf::hashPhysicalBlockLeaves<false, ClearLow && Tile, Tile>(parents, mDomain,
+ 							output.begin() + row * mDomain, leafSums, ctx);
+ 						return;
+ 					}
+--- a/libOTe/Tools/Spin/RegularTiles.h
++++ b/libOTe/Tools/Spin/RegularTiles.h
+@@ -22,18 +22,15 @@
+     static OC_NOINLINE void receive(G& g,V& tile,V& unused,Levels& levels,
+         span<std::array<block,2>> sums,span<u8> leaves,const std::vector<u64>& points,
+         u64 first,CoeffCtxGF2& ctx) {
++        static_assert(std::contiguous_iterator<decltype(tile.begin())>);
+         const u64 width=g.mDomain;
+-        const bool compact=width!=pprf::paddedDomain(width);
+         for(u64 j=0;j<8;++j) {
+             const auto point=points[first+j];
+             g.template expandOne<PprfOutputFormat::ByPhysicalIndex,true,true>(
+                 first+j,true,levels,tile,unused,sums.subspan(j*(g.mDepth-1),g.mDepth-1),
+                 leaves.subspan(64*j,64),point,ctx,false);
+             auto* row=tile.data()+j*width;
+-            // Full leaf stores already clear the choice lane. Compact
+-            // trees use the generic store kernel, so clear it while hot.
+-            if(compact)
+-                for(u64 i=0;i<width;++i) row[i]&=AllOneBlock^OneBlock;
++            // Both leaf kernels clear bit zero on store. Keep raw sums intact.
+             row[pprf::physicalLeafIndex(width,point)]|=OneBlock;
+         }
+     }

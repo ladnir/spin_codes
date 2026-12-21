@@ -1,0 +1,160 @@
+--- a/spin/src/rs8/Rs8.h
++++ b/spin/src/rs8/Rs8.h
+@@ -26,6 +26,8 @@
+     std::vector<std::uint32_t> scalars;
+     // GFNI matrices of the nine adjoint tower byte multiplications per column.
+     std::vector<std::array<std::uint64_t,9>> adjoint;
++    // Paper experiment. Byte destination in the output for each outer packet.
++    std::vector<std::uint32_t> scatterBytes;
+     std::size_t scratchBlocks() const noexcept { return groups * groupStride; }
+     std::size_t setupBytes() const noexcept;
+ };
+--- a/spin/src/rs8/SetupScalar.cpp
++++ b/spin/src/rs8/SetupScalar.cpp
+@@ -132,11 +132,20 @@
+     // certifies at K = 2^14..2^26 (paired-s15 was only numerically checked at K16).
+     certified22Plan.emplace(k,routeSeed,innerSeed,path);
+     prepareOuter(*this,routeSeed);
++    if(k>262144) {
++        scatterBytes.resize(n/4);
++        const auto& route=certified22Plan->route;
++        for(std::size_t i=0;i<n/4;++i) {
++            const auto offset=route[i];
++            // Strip the padding cache line after each group of 64 packets.
++            scatterBytes[64*(offset/groupStride)+(offset%groupStride)/4]=std::uint32_t(64*i);
++        }
++    }
+ }
+ 
+ std::size_t Plan::setupBytes() const noexcept {
+     const auto innerBytes=certified22Plan->setupBytes();
+-    return innerBytes+field.capacity()*sizeof(field[0])
++    return innerBytes+scatterBytes.capacity()*sizeof(scatterBytes[0])+field.capacity()*sizeof(field[0])
+         +scalars.capacity()*sizeof(scalars[0])
+         +adjoint.capacity()*sizeof(adjoint[0]);
+ }
+--- a/spin/src/certified22/Plan.h
++++ b/spin/src/certified22/Plan.h
+@@ -44,6 +44,8 @@
+ void reverseRouteScalar(const Block*, Block* scratch, const Plan&);
+ // plane is the lane-plane stride in blocks; 0 selects scratchBlocks().
+ void forwardInnerScalar(const Block* scratch, Block*, const Plan&, unsigned lanes, std::size_t plane = 0);
++// Input packets are already in inner order. Overwrite each after its last read.
++void forwardRoutedInplace(Block*,const Plan&);
+ void reverseRouteFast(const Block*, Block* scratch, const Plan&);
+ // Forward inner: gathers routed packets from lanes contiguous scratch planes
+ // and writes 2K interleaved records. Streaming requires 64-byte output.
+--- a/spin/src/certified22/RouteFast.cpp
++++ b/spin/src/certified22/RouteFast.cpp
+@@ -446,16 +446,18 @@
+     lane.state=initialFeedback(initial);
+     lane.raw={{initial.packed[0],initial.packed[1],initial.packed[2],initial.packed[3]}};
+ }
+-template<bool Last,class Emit>
++template<bool Last,bool Gather=true,class Emit>
+ static SPIN_FORCEINLINE void forwardStep(const Block* input,const Plan& plan,std::size_t epoch,
+     ForwardLane& lane,Emit& emit) {
+     alignas(64) __m512i high[16];
++    const auto* raw=Gather?input:input+64*epoch;
++    const auto* route=Gather?plan.routeBytes.data()+16*epoch:nullptr;
+     if constexpr(Last) {
+-        streamHigh<true,true>(lane.state,input,plan.routeBytes.data()+16*epoch,16*epoch,emit,high);
++        streamHigh<true,Gather>(lane.state,raw,route,16*epoch,emit,high);
+     } else {
+         Packed22 before;
+         pack<0>(lane.state,before);packCarried<1>(lane.raw,before);packCarried<2>(lane.raw,before);
+-        streamHigh<true,true>(lane.state,input,plan.routeBytes.data()+16*epoch,16*epoch,emit,high);
++        streamHigh<true,Gather>(lane.state,raw,route,16*epoch,emit,high);
+         const auto feedback=feedbackPacked(finishMonomials(high));
+         const auto* row=plan.forwardUpdates.data()+9*epoch;
+         updateGroup<0>(before,row,feedback,lane.state);
+@@ -732,6 +734,30 @@
+ }
+ 
+ }
++void forwardRoutedInplace(Block* data,const Plan& plan) {
++    // The first 64 records are unchanged since the initial state is zero.
++    // The remaining epochs consume each packet before overwriting it. Keep
++    // the ordinary stores on the lines we just fetched for the recurrence.
++    ForwardLane lane;
++    alignas(64) __m512i packets[16],high[16];
++    for(unsigned j=0;j<16;++j) packets[j]=_mm512_load_si512(data+4*j);
++    highFromPackets(packets,high);
++    const auto initial=feedbackPacked(finishMonomials(high));
++    lane.state=initialFeedback(initial);
++    lane.raw={{initial.packed[0],initial.packed[1],initial.packed[2],initial.packed[3]}};
++    DirectOutput<false> emit{data};
++    const auto epochs=plan.n/64;
++    constexpr unsigned ahead=6;
++    for(std::size_t epoch=1;epoch+1<epochs;++epoch) {
++        if(epoch+ahead<epochs) {
++            const auto* next=reinterpret_cast<const char*>(data+64*(epoch+ahead));
++            for(unsigned j=0;j<16;++j) _mm_prefetch(next+64*j,_MM_HINT_T0);
++        }
++        forwardStep<false,false>(data,plan,epoch,lane,emit);
++    }
++    if(epochs>1) forwardStep<true,false>(data,plan,epochs-1,lane,emit);
++}
++
+ void forwardInnerFast(const Block* scratch,Block* output,const Plan& plan,unsigned lanes,bool stream,
+                       std::size_t plane) {
+     if(!plane) plane=plan.scratchBlocks();
+--- a/spin/src/rs8/ForwardFast.cpp
++++ b/spin/src/rs8/ForwardFast.cpp
+@@ -125,10 +125,10 @@
+ }
+ // Encodes record lanes First..First+C-1 of one group. Wider records may be
+ // split into passes so the packed state, input and output stay L1-resident.
+-template<unsigned L,unsigned First,unsigned C,unsigned... Lane>
++template<unsigned L,unsigned First,unsigned C,bool Scatter=false,unsigned... Lane>
+ static SPIN_NOINLINE void groupForward(const Block* __restrict input,Block* __restrict output,
+     std::size_t plane,const std::array<std::uint64_t,9>* __restrict coeff,
+-    std::integer_sequence<unsigned,Lane...> lanes) {
++    std::integer_sequence<unsigned,Lane...> lanes,const std::uint32_t* dst=nullptr) {
+     Packed<C> packed;
+ #define SPIN_RS8_PACK(S,P) packLanes<S,P,L,First,C>(input,packed,lanes)
+     SPIN_RS8_PACK(0,0);SPIN_RS8_PACK(1,0);SPIN_RS8_PACK(2,0);SPIN_RS8_PACK(3,0);
+@@ -140,7 +140,25 @@
+     for(unsigned column=0;column<8;++column) {
+         __m512i m[9];
+         for(unsigned i=0;i<9;++i) m[i]=_mm512_set1_epi64(std::int64_t(coeff[column][i]));
+-        (mixColumn(packed.v[Lane]+8*column,output+(First+Lane)*plane+32*column,m),...);
++        if constexpr(Scatter) {
++            static_assert(L==1 && First==0 && C==1);
++            auto* v=packed.v[0]+8*column;
++            flat9Adjoint(v[0],v[2],v[4],v[6],m);
++            flat9Adjoint(v[1],v[3],v[5],v[7],m);
++            auto* base=reinterpret_cast<std::byte*>(output);
++            const auto basis=_mm512_set1_epi64(0x8040201008040201ULL);
++            for(unsigned j=0;j<8;j+=2) {
++                const auto a=_mm512_gf2p8affine_epi64_epi8(basis,v[j],0);
++                const auto b=_mm512_gf2p8affine_epi64_epi8(basis,v[j+1],0);
++                const auto* pair=dst+8*column+j;
++                _mm512_stream_si512(reinterpret_cast<__m512i*>(base+pair[0]),
++                                    _mm512_permutex2var_epi8(a,unpackIndex<0>(),b));
++                _mm512_stream_si512(reinterpret_cast<__m512i*>(base+pair[1]),
++                                    _mm512_permutex2var_epi8(a,unpackIndex<4>(),b));
++            }
++        } else {
++            (mixColumn(packed.v[Lane]+8*column,output+(First+Lane)*plane+32*column,m),...);
++        }
+     }
+ }
+ #ifndef SPIN_RS8_OUTER_SPLIT2
+@@ -175,6 +193,16 @@
+ }
+ void forwardFast(const Block* input,Block* output,Block* scratch,const Plan& plan,
+                  unsigned lanes,bool stream) {
++    // Large, disjoint 128-bit buffers only. Streaming applies to the scatter.
++    if(lanes==1 && stream && !plan.scatterBytes.empty() && input!=output
++       && !(reinterpret_cast<std::uintptr_t>(output)&63U)) {
++        for(std::size_t g=0;g<plan.groups;++g)
++            groupForward<1,0,1,true>(input+128*g,output,0,plan.adjoint.data()+8*g,
++                std::make_integer_sequence<unsigned,1>{},plan.scatterBytes.data()+64*g);
++        _mm_sfence();
++        certified22::forwardRoutedInplace(output,*plan.certified22Plan);
++        return;
++    }
+     outerForwardFast(input,scratch,plan,lanes);
+     certified22::forwardInnerFast(scratch,output,*plan.certified22Plan,lanes,stream,plan.scratchBlocks());
+ }

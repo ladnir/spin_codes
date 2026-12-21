@@ -1,0 +1,113 @@
+--- a/frontend/SpinOtBench.cpp
++++ b/frontend/SpinOtBench.cpp
+@@ -1,3 +1,4 @@
++#include <sched.h>
+ // Stationary or regular-noise Silent OT, one party at a time. No network timing.
+ #include "SpinBench.h"
+ #include "libOTe/config.h"
+@@ -79,6 +80,11 @@
+     r.configure(k,2,1,SilentSecType::SemiHonest,noise,MultType::Spin);
+     s.mSpin.emplace(k,s.mCodeSeed,s.mNoiseDist);
+     r.mSpin.emplace(k,r.mCodeSeed,r.mNoiseDist);
++    if(cmd.isSet("shared")) {
++        require(regular);
++        auto full=std::make_shared<const spin::PreparedEncoder>(s.mSpin->encoder().specification());
++        s.mSpin.emplace(full); r.mSpin.emplace(full);
++    }
+     s.mB.reserve(s.mNoiseVecSize);r.mA.reserve(r.mNoiseVecSize);
+     std::vector<std::array<block,2>> sent(k);std::vector<block> received(k);BitVector choices(k);
+     // Untimed initial correctness check. Stationary mode also caches tree seeds;
+@@ -117,10 +123,21 @@
+     // Sender-only measurement: discard peer caches, routing, and workspace.
+     // The initial complete hashed-OT check above establishes protocol agreement;
+     // paired mode additionally checks every later batch with the peer resident.
+-    if(!paired) {r.clear();std::vector<block>().swap(received);choices.resize(0);}
++    if(!paired && !cmd.isSet("resident")) {r.clear();std::vector<block>().swap(received);choices.resize(0);}
+     cp::BufferingSocket sendSocket,recvSocket;
+     Timer st,rt; s.setTimer(st);r.setTimer(rt);
+     std::vector<Sample> sender,receiver;
++    const int receiverCpu=cmd.getOr<int>("rx",15);
++    const int verifier=cmd.getOr<int>("checkcpu",receiverCpu);
++    auto pin=[](int cpu){
++        require(cpu>=0 && cpu<CPU_SETSIZE);
++        cpu_set_t mask;CPU_ZERO(&mask);CPU_SET(cpu,&mask);
++        require(sched_setaffinity(0,sizeof(mask),&mask)==0);
++        require(sched_getcpu()==cpu);
++    };
++    std::vector<std::array<double,4>> raw;
++    raw.reserve(trials);
++    auto xpose=[](const Timer& t){return stage(t,"transpose.begin","transpose.end");};
+     for(unsigned round=0;round<trials+5;++round) {
+         require(regular || s.baseCount().mBaseOtCount==0);
+         if(paired) base(s,r,bases,delta);
+@@ -145,6 +162,7 @@
+         auto end=Clock::now();
+         Sample a{stage(st,"sender.expand.start","sender.expand.pprf"),
+                  stage(st,"sender.expand.pprf","sender.expand.dualEncode"),ms(encoded,hashed),ms(begin,end),ms(hashed,end)};
++        if(round>=5)raw.push_back({xpose(st),0,0,0});
+         macoro::sync_wait(sendSocket.flush());
+         auto wire=sendSocket.getOutbound();require(bool(wire));
+         if(!paired) {
+@@ -154,6 +172,7 @@
+             if(round>=5)sender.push_back(a);
+             continue;
+         }
++        if(receiverCpu!=15)pin(receiverCpu);
+         recvSocket.processInbound(*wire);
+         begin=Clock::now();
+         macoro::sync_wait(r.silentReceiveInplace(k,pr,recvSocket,ChoiceBitPacking::True));
+@@ -168,9 +187,23 @@
+             require(sg->mExpandCounter==counter+1 && rg->mExpandCounter==sg->mExpandCounter);
+             require(ss==sg->mShare.data() && rs==rg->mShare.data());
+         }
++        if(round>=5){
++            raw.back()[1]=xpose(rt);
++            raw.back()[2]=stage(rt,"recver.expand.pprf","recver.expand.bitPacking");
++        }
++        if(verifier!=receiverCpu)pin(verifier);
++        auto verifyStart=Clock::now();
+         for(u64 i=0;i<k;++i) require(received[i]==sent[i][choices[i]]);
++        if(round>=5)raw.back()[3]=ms(verifyStart,Clock::now());
++        if(verifier!=15)pin(15);
+         if(round>=5) {sender.push_back(a);receiver.push_back(b);}
+     }
++    std::cout<<"{\"rx\":"<<receiverCpu<<",\"verify_cpu\":"<<verifier<<",\"phases\":[";
++    for(size_t i=0;i<raw.size();i++){
++        auto x=raw[i];
++        std::cout<<(i?",":"")<<"["<<x[0]<<","<<x[1]<<","<<x[2]<<","<<x[3]<<"]";
++    }
++    std::cout<<"]}\n";
+     report("sender",k,sender,regular);if(paired)report("receiver",k,receiver,regular);
+     std::cout<<"{\"initial_hashed_ots_verified\":true,\"all_batches_verified\":"<<(paired?"true":"false")
+         <<",\"cached_leaves_reused\":"<<(regular?"false":"true")
+@@ -183,3 +216,5 @@
+     std::cerr<<"SPIN OT benchmark requires ENABLE_SPIN and ENABLE_SILENTOT\n";return 1;
+ }
+ #endif
++
++int main(int argc,char** argv){osuCrypto::CLP c;c.parse(argc,argv);return spinOtBenchmark(c);}
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtSender.cpp
+@@ -701,7 +701,9 @@
+ #ifdef ENABLE_SPIN
+         case MultType::Spin:
+             SpinCode::prepare(mSpin,mRequestNumOts,mCodeSeed,mNoiseDist);
+-            mSpin->transpose(mB);
++            setTimePoint("transpose.begin");
++                mSpin->transpose(mB);
++                setTimePoint("transpose.end");
+             break;
+ #endif
+ 		case MultType::BinaryBAA:
+--- a/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
++++ b/libOTe/TwoChooseOne/Silent/SilentOtExtReceiver.cpp
+@@ -857,7 +857,9 @@
+ 			{
+ #ifdef ENABLE_SPIN
+             case MultType::Spin:
++                setTimePoint("transpose.begin");
+                 mSpin->transpose(mA);
++                setTimePoint("transpose.end");
+                 break;
+ #endif
+ 			case MultType::BinaryBAA:

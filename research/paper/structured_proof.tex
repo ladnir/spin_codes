@@ -161,19 +161,19 @@ proves
 
 \begin{lemma}[One-sample selection]
 \label{lem:structured-one-sample-selection}
-There is an event $\mathcal G_b$, determined by the two BAA permutations, such
-that
-\begin{equation}
-  \Prob[\mathcal G_b]=1-o(1).
-  \label{eq:ba-good-event}
-\end{equation}
-On $\mathcal G_b$, every nonzero constituent word has relative weight in
-$\mathcal W$, and
+Let $\mathcal G_b$ be the event that the two sampled BAA permutations
+satisfy both of the following conditions. Every nonzero constituent
+word has relative weight in $\mathcal W$, and
 \begin{equation}
   A_{\mathcal O_b}(w)
   \le b^2\overline A_b(w)
   \qquad(0\le w\le b).
   \label{eq:ba-selected-spectrum}
+\end{equation}
+Then
+\begin{equation}
+  \Prob[\mathcal G_b]=1-o(1).
+  \label{eq:ba-good-event}
 \end{equation}
 \end{lemma}
 
@@ -308,6 +308,13 @@ to the mean row weight:
 The region shuffles are essential for Lemma~\ref{lem:structured-route-domination}.
 The deterministic transpose alone spreads each row, but it does not erase
 the row's coordinate pattern.
+
+We split the sum according to the \emph{occupation} $Q$, the number
+of active outer rows. For $Q/L\ge 10^{-4}$ an exponential bound
+absorbs the cost of conditioning the route. For
+$4096\le Q\le 10^{-4}L$ we need a sharper comparison that gives a
+summable geometric bound. For the remaining finitely many values of
+$Q$ we show convergence to zero separately.
 
 \subsection{Weighted Inner Bound and Positive Occupation}
 

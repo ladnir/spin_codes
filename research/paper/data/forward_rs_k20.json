@@ -1,0 +1,90 @@
+{
+  "scope": "Separate one-core forward encoding runs on the same Ryzen 9 7950X. Native layouts, precomputed setup, no hashing or opening.",
+  "k": 1048576,
+  "n": 2097152,
+  "record_bits": 128,
+  "turbo": {
+    "source_revision": "a5a3d015efd7844ab2ac665005dfcb01d7274115",
+    "source": "spin/RS8.md",
+    "driver": "spin/bench/turbo_backends.cpp",
+    "date": "2026-11-12",
+    "cpu": 15,
+    "compiler": "GCC 15.2, SPIN_TUNE=generic",
+    "backend": "AVX-512",
+    "mode": "128 parallel binary instances, reused input, streaming stores",
+    "forward_ms": 4.27,
+    "statistic": "Recorded median rounded to two decimals. Raw forward samples unavailable here."
+  },
+  "reed_solomon": {
+    "field": "GF(2^128)",
+    "cpu": 2,
+    "compiler": "Rust 1.96.0, native CPU tuning",
+    "source": "rs_distance_encode/K20_RESULTS.md, final confirmation",
+    "binary_sha256": "37a80e199edd0f055e90e5ea12bc4c25ce05163fd918461932f762640a68787a",
+    "source_overlay_sha256": "49eb5a7b76bb1c1be5fd147356b1142f7a58af28fdd8b2d13452c4face762d81",
+    "driver_sha256": "23b1cb34008c0c43ac58c64b9881a28ad55ed95c8ea6d48c248e10c0c21c4779",
+    "warmups_per_process": 3,
+    "calls_per_process": 51,
+    "stores": "cached",
+    "checks": "Reference output and guards checked. All six output checksums agree.",
+    "cases": {
+      "ordinary_produced": {
+        "api": "forward_transform_interleaved_from_message",
+        "input_preparation": "rewrite_input_sse2_nt_sfence_output_untouched",
+        "processes": [
+          {
+            "receipt": "new-k20-produced-rate-half-1.json",
+            "sha256": "a0d9b35bfccebf1d6d98bbdb4354c4a6138bca03e425fc87b0c1b067f889b070",
+            "median_ms": 16.593318,
+            "setup_ms": 0.080991
+          },
+          {
+            "receipt": "new-k20-produced-rate-half-2.json",
+            "sha256": "7186f960c14826f54b2420dd5af8bbfd7151efeaa413e50948b8853aa84a2035",
+            "median_ms": 16.649984,
+            "setup_ms": 0.081963
+          }
+        ],
+        "mean_of_medians_ms": 16.621651
+      },
+      "prefix_produced": {
+        "api": "forward_transform_interleaved_prefix_from_message",
+        "input_preparation": "rewrite_input_sse2_nt_sfence_output_untouched",
+        "processes": [
+          {
+            "receipt": "new-k20-produced-rate-half-prefix-1.json",
+            "sha256": "229d9a037e78f582885e5685d983ede552f25b804843e1b2294ef85198635e23",
+            "median_ms": 16.526384,
+            "setup_ms": 0.080881
+          },
+          {
+            "receipt": "new-k20-produced-rate-half-prefix-2.json",
+            "sha256": "c235b8f2f8909e3c5afcbb3706464dde9fd0013313b2e5cdac3629595ef3ad5b",
+            "median_ms": 16.577248,
+            "setup_ms": 0.08019
+          }
+        ],
+        "mean_of_medians_ms": 16.551816
+      },
+      "prefix_reused": {
+        "api": "forward_transform_interleaved_prefix_from_message",
+        "input_preparation": "none_between_batches",
+        "processes": [
+          {
+            "receipt": "new-k20-reused-rate-half-prefix-1.json",
+            "sha256": "cb580f5828020d9dd55e29da3c65a1bc769fd380fadedcfe3e0cfcf5423dc3b5",
+            "median_ms": 16.811506,
+            "setup_ms": 0.082684
+          },
+          {
+            "receipt": "new-k20-reused-rate-half-prefix-2.json",
+            "sha256": "6fd898479295edfedb27eeeeef511f24906e2b284bbde76434a23d5d50bdd817",
+            "median_ms": 16.59438,
+            "setup_ms": 0.083265
+          }
+        ],
+        "mean_of_medians_ms": 16.702943
+      }
+    }
+  }
+}

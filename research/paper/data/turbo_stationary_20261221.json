@@ -1,0 +1,1861 @@
+{
+  "host": "peach48, Ryzen 9 7950X, 4.5 GHz, boost off",
+  "date_utc": "2026-12-21",
+  "libote": "1acd63e345d638aaebfabff0885dc269c8733873",
+  "cryptoTools": "f30c7e8d0b762c96bf5d42d50724c4c18db7d29e",
+  "method": "Medians within each process, then across processes. Combined adds party times within each sample before taking medians. Sequential parties. 5 warmups, 101 measured, 3 processes per case, reversed order on pass 2. release is the production frontend on CPU 15. same and split use paired_probe with receiver and verifier on 15 and 7 respectively. Sender always on 15. including_verify adds the timed readback and comparison to party times.",
+  "sha256": {
+    "frontend": "1825ba4332b24a1ac8813c7d7f23abe1c2f75f0f154fe48de2f4faae1900c478",
+    "probe": "a08a9af018052e825edbd5f4bfc2bf5fc9826177bdca0dfd83e9673916691b3d",
+    "inputs/old-frontend": "f4c2c3bfa42de75fa4e7f2306754eec5dd773a17b7bdcdbba5d7830886821dce",
+    "inputs/old-probe": "e5dff8ececf08cbbd57b94594cdd30f46d09ddc1902d31f2c54cd229151b7d3c",
+    "inputs/libot.a": "097a8b6c68b53a4638848ef8f96e0f362e06e413be7226d197b409d3a0c8ea8d",
+    "delivery/libote_stationary.patch": "05682e9b04ae9df1b76b0a4edeaafd8b332329652b6987d2bc3507022f80d12d",
+    "streaming_receiver_test.cpp": "2d97ad696b3f96d351fcb58e4c80913898ea7cc7a4b7d58665483797b14f916b",
+    "manifest.sha256": "91d2acaea000cfbc52796d1567a923d4f914d19fe290314c0a8bd7ec9348747e",
+    "stationary.tar.zst": "5000dee18df815f84f1658e787459458de5a39f08b5661eaba952d197ab26c36"
+  },
+  "paired": {
+    "reg-18-release-new": {
+      "median_ms": {
+        "sender_expand": 0.541651,
+        "sender_compress": 0.801577,
+        "sender_hash": 0.352128,
+        "sender_total": 1.700024,
+        "receiver_expand": 0.554035,
+        "receiver_compress": 0.810754,
+        "receiver_hash": 0.206966,
+        "receiver_total": 1.573648,
+        "combined": 3.275528
+      },
+      "process_ms": [
+        {
+          "sender_expand": 0.541651,
+          "sender_compress": 0.801537,
+          "sender_hash": 0.356054,
+          "sender_total": 1.701928,
+          "receiver_expand": 0.558824,
+          "receiver_compress": 0.807839,
+          "receiver_hash": 0.209381,
+          "receiver_total": 1.577466,
+          "combined": 3.280196
+        },
+        {
+          "sender_expand": 0.544296,
+          "sender_compress": 0.801577,
+          "sender_hash": 0.351997,
+          "sender_total": 1.700024,
+          "receiver_expand": 0.550718,
+          "receiver_compress": 0.814461,
+          "receiver_hash": 0.206966,
+          "receiver_total": 1.573648,
+          "combined": 3.273122
+        },
+        {
+          "sender_expand": 0.54105,
+          "sender_compress": 0.802809,
+          "sender_hash": 0.352128,
+          "sender_total": 1.699203,
+          "receiver_expand": 0.554035,
+          "receiver_compress": 0.810754,
+          "receiver_hash": 0.206696,
+          "receiver_total": 1.573489,
+          "combined": 3.275528
+        }
+      ]
+    },
+    "reg-18-release-old": {
+      "median_ms": {
+        "sender_expand": 0.541802,
+        "sender_compress": 0.800405,
+        "sender_hash": 0.352599,
+        "sender_total": 1.699804,
+        "receiver_expand": 0.556569,
+        "receiver_compress": 0.809822,
+        "receiver_hash": 0.207167,
+        "receiver_total": 1.572737,
+        "combined": 3.27683
+      },
+      "process_ms": [
+        {
+          "sender_expand": 0.541451,
+          "sender_compress": 0.800405,
+          "sender_hash": 0.355735,
+          "sender_total": 1.699804,
+          "receiver_expand": 0.560397,
+          "receiver_compress": 0.814742,
+          "receiver_hash": 0.206917,
+          "receiver_total": 1.584068,
+          "combined": 3.283111
+        },
+        {
+          "sender_expand": 0.543465,
+          "sender_compress": 0.804192,
+          "sender_hash": 0.352599,
+          "sender_total": 1.700546,
+          "receiver_expand": 0.556569,
+          "receiver_compress": 0.809822,
+          "receiver_hash": 0.207167,
+          "receiver_total": 1.572737,
+          "combined": 3.27683
+        },
+        {
+          "sender_expand": 0.541802,
+          "sender_compress": 0.796197,
+          "sender_hash": 0.350916,
+          "sender_total": 1.691679,
+          "receiver_expand": 0.553614,
+          "receiver_compress": 0.809401,
+          "receiver_hash": 0.207277,
+          "receiver_total": 1.570763,
+          "combined": 3.263135
+        }
+      ]
+    },
+    "reg-20-release-new": {
+      "median_ms": {
+        "sender_expand": 1.98667,
+        "sender_compress": 2.938908,
+        "sender_hash": 1.41361,
+        "sender_total": 6.341001,
+        "receiver_expand": 1.998312,
+        "receiver_compress": 2.897921,
+        "receiver_hash": 0.748278,
+        "receiver_total": 5.646805,
+        "combined": 11.992895
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.98667,
+          "sender_compress": 2.949298,
+          "sender_hash": 1.41361,
+          "sender_total": 6.352803,
+          "receiver_expand": 1.999023,
+          "receiver_compress": 2.889065,
+          "receiver_hash": 0.748278,
+          "receiver_total": 5.637848,
+          "combined": 11.992895
+        },
+        {
+          "sender_expand": 1.983084,
+          "sender_compress": 2.938908,
+          "sender_hash": 1.415804,
+          "sender_total": 6.341001,
+          "receiver_expand": 1.996318,
+          "receiver_compress": 2.906788,
+          "receiver_hash": 0.747586,
+          "receiver_total": 5.650563,
+          "combined": 11.994539
+        },
+        {
+          "sender_expand": 1.992201,
+          "sender_compress": 2.931895,
+          "sender_hash": 1.409903,
+          "sender_total": 6.335972,
+          "receiver_expand": 1.998312,
+          "receiver_compress": 2.897921,
+          "receiver_hash": 0.748948,
+          "receiver_total": 5.646805,
+          "combined": 11.975614
+        }
+      ]
+    },
+    "reg-20-release-old": {
+      "median_ms": {
+        "sender_expand": 1.977002,
+        "sender_compress": 3.177424,
+        "sender_hash": 1.414892,
+        "sender_total": 6.574157,
+        "receiver_expand": 1.998772,
+        "receiver_compress": 3.226265,
+        "receiver_hash": 1.030785,
+        "receiver_total": 6.258127,
+        "combined": 12.837132
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.97612,
+          "sender_compress": 3.18654,
+          "sender_hash": 1.416135,
+          "sender_total": 6.583514,
+          "receiver_expand": 2.001117,
+          "receiver_compress": 3.226265,
+          "receiver_hash": 1.02809,
+          "receiver_total": 6.258127,
+          "combined": 12.837132
+        },
+        {
+          "sender_expand": 1.977002,
+          "sender_compress": 3.177424,
+          "sender_hash": 1.412287,
+          "sender_total": 6.574157,
+          "receiver_expand": 1.998772,
+          "receiver_compress": 3.226816,
+          "receiver_hash": 1.032388,
+          "receiver_total": 6.261713,
+          "combined": 12.837504
+        },
+        {
+          "sender_expand": 1.98137,
+          "sender_compress": 3.135155,
+          "sender_hash": 1.414892,
+          "sender_total": 6.530435,
+          "receiver_expand": 1.996819,
+          "receiver_compress": 3.217318,
+          "receiver_hash": 1.030785,
+          "receiver_total": 6.249521,
+          "combined": 12.765228
+        }
+      ]
+    },
+    "reg-20-same-new": {
+      "median_ms": {
+        "sender_expand": 1.979367,
+        "sender_compress": 2.93448,
+        "sender_hash": 1.414411,
+        "sender_total": 6.328969,
+        "receiver_expand": 2.003191,
+        "receiver_compress": 2.893523,
+        "receiver_hash": 0.749449,
+        "receiver_total": 5.647967,
+        "combined": 11.985353,
+        "sender_transpose": 2.9337,
+        "receiver_transpose": 2.89131,
+        "receiver_pre_transpose": 0.001493,
+        "verification": 1.74734,
+        "including_verify": 13.734101
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.979367,
+          "sender_compress": 2.93448,
+          "sender_hash": 1.411626,
+          "sender_total": 6.328969,
+          "receiver_expand": 2.003191,
+          "receiver_compress": 2.893523,
+          "receiver_hash": 0.750893,
+          "receiver_total": 5.647967,
+          "combined": 11.985353,
+          "sender_transpose": 2.9337,
+          "receiver_transpose": 2.89131,
+          "receiver_pre_transpose": 0.001462,
+          "verification": 1.74734,
+          "including_verify": 13.734100999999999
+        },
+        {
+          "sender_expand": 1.981119,
+          "sender_compress": 2.913331,
+          "sender_hash": 1.416545,
+          "sender_total": 6.312669,
+          "receiver_expand": 2.0135,
+          "receiver_compress": 2.871993,
+          "receiver_hash": 0.749449,
+          "receiver_total": 5.636055,
+          "combined": 11.958873,
+          "sender_transpose": 2.91293,
+          "receiver_transpose": 2.87014,
+          "receiver_pre_transpose": 0.001493,
+          "verification": 1.75179,
+          "including_verify": 13.710667999999998
+        },
+        {
+          "sender_expand": 1.976762,
+          "sender_compress": 2.943337,
+          "sender_hash": 1.414411,
+          "sender_total": 6.335912,
+          "receiver_expand": 2.000687,
+          "receiver_compress": 2.907299,
+          "receiver_hash": 0.747757,
+          "receiver_total": 5.657656,
+          "combined": 11.993266,
+          "sender_transpose": 2.94278,
+          "receiver_transpose": 2.90542,
+          "receiver_pre_transpose": 0.001563,
+          "verification": 1.74406,
+          "including_verify": 13.735543000000002
+        }
+      ]
+    },
+    "reg-20-same-old": {
+      "median_ms": {
+        "sender_expand": 1.977503,
+        "sender_compress": 3.157657,
+        "sender_hash": 1.417718,
+        "sender_total": 6.568376,
+        "receiver_expand": 2.00244,
+        "receiver_compress": 3.225243,
+        "receiver_hash": 1.02795,
+        "receiver_total": 6.258357,
+        "combined": 12.811966,
+        "sender_transpose": 3.15707,
+        "receiver_transpose": 3.22317,
+        "receiver_pre_transpose": 0.001623,
+        "verification": 1.76939,
+        "including_verify": 14.581518
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.977343,
+          "sender_compress": 3.137148,
+          "sender_hash": 1.417718,
+          "sender_total": 6.531637,
+          "receiver_expand": 2.00244,
+          "receiver_compress": 3.225243,
+          "receiver_hash": 1.029452,
+          "receiver_total": 6.258357,
+          "combined": 12.78774,
+          "sender_transpose": 3.1366,
+          "receiver_transpose": 3.22317,
+          "receiver_pre_transpose": 0.001623,
+          "verification": 1.76939,
+          "including_verify": 14.557507999999999
+        },
+        {
+          "sender_expand": 1.977503,
+          "sender_compress": 3.175189,
+          "sender_hash": 1.414332,
+          "sender_total": 6.568376,
+          "receiver_expand": 2.007609,
+          "receiver_compress": 3.22903,
+          "receiver_hash": 1.025826,
+          "receiver_total": 6.26546,
+          "combined": 12.833536,
+          "sender_transpose": 3.17449,
+          "receiver_transpose": 3.22704,
+          "receiver_pre_transpose": 0.001593,
+          "verification": 1.76888,
+          "including_verify": 14.603687
+        },
+        {
+          "sender_expand": 1.99203,
+          "sender_compress": 3.157657,
+          "sender_hash": 1.418438,
+          "sender_total": 6.569127,
+          "receiver_expand": 2.001488,
+          "receiver_compress": 3.21263,
+          "receiver_hash": 1.02795,
+          "receiver_total": 6.242779,
+          "combined": 12.811966,
+          "sender_transpose": 3.15707,
+          "receiver_transpose": 3.21054,
+          "receiver_pre_transpose": 0.001633,
+          "verification": 1.77174,
+          "including_verify": 14.581517999999999
+        }
+      ]
+    },
+    "reg-20-split-new": {
+      "median_ms": {
+        "sender_expand": 2.137843,
+        "sender_compress": 2.213884,
+        "sender_hash": 1.419261,
+        "sender_total": 5.774433,
+        "receiver_expand": 2.169121,
+        "receiver_compress": 2.173609,
+        "receiver_hash": 0.740664,
+        "receiver_total": 5.113038,
+        "combined": 10.874318,
+        "sender_transpose": 2.21147,
+        "receiver_transpose": 2.17048,
+        "receiver_pre_transpose": 0.002044,
+        "verification": 1.52747,
+        "including_verify": 12.397488
+      },
+      "process_ms": [
+        {
+          "sender_expand": 2.137843,
+          "sender_compress": 2.213884,
+          "sender_hash": 1.417697,
+          "sender_total": 5.760799,
+          "receiver_expand": 2.169121,
+          "receiver_compress": 2.181825,
+          "receiver_hash": 0.740664,
+          "receiver_total": 5.113038,
+          "combined": 10.905083999999999,
+          "sender_transpose": 2.21147,
+          "receiver_transpose": 2.17892,
+          "receiver_pre_transpose": 0.002054,
+          "verification": 1.52747,
+          "including_verify": 12.440573999999998
+        },
+        {
+          "sender_expand": 2.137703,
+          "sender_compress": 2.225236,
+          "sender_hash": 1.419261,
+          "sender_total": 5.787187,
+          "receiver_expand": 2.157068,
+          "receiver_compress": 2.160104,
+          "receiver_hash": 0.740473,
+          "receiver_total": 5.078935,
+          "combined": 10.836356,
+          "sender_transpose": 2.22271,
+          "receiver_transpose": 2.15716,
+          "receiver_pre_transpose": 0.002044,
+          "verification": 1.52292,
+          "including_verify": 12.361966
+        },
+        {
+          "sender_expand": 2.141349,
+          "sender_compress": 2.208905,
+          "sender_hash": 1.424179,
+          "sender_total": 5.774433,
+          "receiver_expand": 2.185461,
+          "receiver_compress": 2.173609,
+          "receiver_hash": 0.741414,
+          "receiver_total": 5.118098,
+          "combined": 10.874317999999999,
+          "sender_transpose": 2.20624,
+          "receiver_transpose": 2.17048,
+          "receiver_pre_transpose": 0.001914,
+          "verification": 1.52813,
+          "including_verify": 12.397488
+        }
+      ]
+    },
+    "reg-20-split-old": {
+      "median_ms": {
+        "sender_expand": 2.078722,
+        "sender_compress": 2.207903,
+        "sender_hash": 1.4243,
+        "sender_total": 5.721344,
+        "receiver_expand": 2.150245,
+        "receiver_compress": 2.434136,
+        "receiver_hash": 1.024503,
+        "receiver_total": 5.620506,
+        "combined": 11.342651,
+        "sender_transpose": 2.20592,
+        "receiver_transpose": 2.43095,
+        "receiver_pre_transpose": 0.002234,
+        "verification": 1.55922,
+        "including_verify": 12.900087
+      },
+      "process_ms": [
+        {
+          "sender_expand": 2.078722,
+          "sender_compress": 2.207903,
+          "sender_hash": 1.42487,
+          "sender_total": 5.718279,
+          "receiver_expand": 2.146779,
+          "receiver_compress": 2.464653,
+          "receiver_hash": 1.003795,
+          "receiver_total": 5.620506,
+          "combined": 11.342651,
+          "sender_transpose": 2.20592,
+          "receiver_transpose": 2.46086,
+          "receiver_pre_transpose": 0.002214,
+          "verification": 1.55784,
+          "including_verify": 12.900087000000001
+        },
+        {
+          "sender_expand": 2.11004,
+          "sender_compress": 2.200309,
+          "sender_hash": 1.420282,
+          "sender_total": 5.780656,
+          "receiver_expand": 2.152229,
+          "receiver_compress": 2.431992,
+          "receiver_hash": 1.037708,
+          "receiver_total": 5.644201,
+          "combined": 11.380343,
+          "sender_transpose": 2.19813,
+          "receiver_transpose": 2.42888,
+          "receiver_pre_transpose": 0.002445,
+          "verification": 1.76736,
+          "including_verify": 13.157722
+        },
+        {
+          "sender_expand": 2.074824,
+          "sender_compress": 2.212121,
+          "sender_hash": 1.4243,
+          "sender_total": 5.721344,
+          "receiver_expand": 2.150245,
+          "receiver_compress": 2.434136,
+          "receiver_hash": 1.024503,
+          "receiver_total": 5.610087,
+          "combined": 11.329056999999999,
+          "sender_transpose": 2.20971,
+          "receiver_transpose": 2.43095,
+          "receiver_pre_transpose": 0.002234,
+          "verification": 1.55922,
+          "including_verify": 12.889993
+        }
+      ]
+    },
+    "reg-21-release-new": {
+      "median_ms": {
+        "sender_expand": 3.92535,
+        "sender_compress": 6.101284,
+        "sender_hash": 2.83253,
+        "sender_total": 12.866288,
+        "receiver_expand": 3.970655,
+        "receiver_compress": 6.044759,
+        "receiver_hash": 1.498299,
+        "receiver_total": 11.515084,
+        "combined": 24.378186
+      },
+      "process_ms": [
+        {
+          "sender_expand": 3.963061,
+          "sender_compress": 6.100943,
+          "sender_hash": 2.826478,
+          "sender_total": 12.894099,
+          "receiver_expand": 3.97315,
+          "receiver_compress": 6.048805,
+          "receiver_hash": 1.493349,
+          "receiver_total": 11.524832,
+          "combined": 24.419562
+        },
+        {
+          "sender_expand": 3.92514,
+          "sender_compress": 6.101284,
+          "sender_hash": 2.833271,
+          "sender_total": 12.866288,
+          "receiver_expand": 3.950768,
+          "receiver_compress": 6.044378,
+          "receiver_hash": 1.50443,
+          "receiver_total": 11.505396,
+          "combined": 24.367655
+        },
+        {
+          "sender_expand": 3.92535,
+          "sender_compress": 6.102516,
+          "sender_hash": 2.83253,
+          "sender_total": 12.86274,
+          "receiver_expand": 3.970655,
+          "receiver_compress": 6.044759,
+          "receiver_hash": 1.498299,
+          "receiver_total": 11.515084,
+          "combined": 24.378186
+        }
+      ]
+    },
+    "reg-21-release-old": {
+      "median_ms": {
+        "sender_expand": 3.921012,
+        "sender_compress": 6.300936,
+        "sender_hash": 2.830015,
+        "sender_total": 13.054287,
+        "receiver_expand": 3.969683,
+        "receiver_compress": 6.355779,
+        "receiver_hash": 2.181664,
+        "receiver_total": 12.505763,
+        "combined": 25.5645
+      },
+      "process_ms": [
+        {
+          "sender_expand": 3.921012,
+          "sender_compress": 6.301407,
+          "sender_hash": 2.830015,
+          "sender_total": 13.054287,
+          "receiver_expand": 3.981435,
+          "receiver_compress": 6.339909,
+          "receiver_hash": 2.180231,
+          "receiver_total": 12.505763,
+          "combined": 25.5645
+        },
+        {
+          "sender_expand": 3.940549,
+          "sender_compress": 6.300936,
+          "sender_hash": 2.82712,
+          "sender_total": 13.076119,
+          "receiver_expand": 3.969683,
+          "receiver_compress": 6.355779,
+          "receiver_hash": 2.198956,
+          "receiver_total": 12.523677,
+          "combined": 25.601860000000002
+        },
+        {
+          "sender_expand": 3.913518,
+          "sender_compress": 6.296288,
+          "sender_hash": 2.831268,
+          "sender_total": 13.043809,
+          "receiver_expand": 3.961317,
+          "receiver_compress": 6.355809,
+          "receiver_hash": 2.181664,
+          "receiver_total": 12.500324,
+          "combined": 25.542379
+        }
+      ]
+    },
+    "sta-18-release-new": {
+      "median_ms": {
+        "sender_expand": 0.431025,
+        "sender_compress": 1.248962,
+        "sender_hash": 0.350845,
+        "sender_total": 2.031053,
+        "receiver_expand": 0.438228,
+        "receiver_compress": 1.196815,
+        "receiver_hash": 0.190776,
+        "receiver_total": 1.821491,
+        "combined": 3.853647
+      },
+      "process_ms": [
+        {
+          "sender_expand": 0.429462,
+          "sender_compress": 1.250044,
+          "sender_hash": 0.350845,
+          "sender_total": 2.031053,
+          "receiver_expand": 0.432979,
+          "receiver_compress": 1.196815,
+          "receiver_hash": 0.190565,
+          "receiver_total": 1.821491,
+          "combined": 3.853647
+        },
+        {
+          "sender_expand": 0.431406,
+          "sender_compress": 1.248962,
+          "sender_hash": 0.350354,
+          "sender_total": 2.035341,
+          "receiver_expand": 0.438228,
+          "receiver_compress": 1.201184,
+          "receiver_hash": 0.190776,
+          "receiver_total": 1.830799,
+          "combined": 3.8685140000000002
+        },
+        {
+          "sender_expand": 0.431025,
+          "sender_compress": 1.241909,
+          "sender_hash": 0.350916,
+          "sender_total": 2.027065,
+          "receiver_expand": 0.439681,
+          "receiver_compress": 1.17814,
+          "receiver_hash": 0.192069,
+          "receiver_total": 1.810241,
+          "combined": 3.838969
+        }
+      ]
+    },
+    "sta-18-release-old": {
+      "median_ms": {
+        "sender_expand": 0.430535,
+        "sender_compress": 1.253251,
+        "sender_hash": 0.351136,
+        "sender_total": 2.038216,
+        "receiver_expand": 0.437557,
+        "receiver_compress": 1.184682,
+        "receiver_hash": 0.190687,
+        "receiver_total": 1.819157,
+        "combined": 3.846593
+      },
+      "process_ms": [
+        {
+          "sender_expand": 0.430535,
+          "sender_compress": 1.253251,
+          "sender_hash": 0.351927,
+          "sender_total": 2.038216,
+          "receiver_expand": 0.436235,
+          "receiver_compress": 1.180425,
+          "receiver_hash": 0.190687,
+          "receiver_total": 1.808678,
+          "combined": 3.8465930000000004
+        },
+        {
+          "sender_expand": 0.430153,
+          "sender_compress": 1.238152,
+          "sender_hash": 0.351136,
+          "sender_total": 2.025212,
+          "receiver_expand": 0.439711,
+          "receiver_compress": 1.184682,
+          "receiver_hash": 0.191738,
+          "receiver_total": 1.819157,
+          "combined": 3.844228
+        },
+        {
+          "sender_expand": 0.430785,
+          "sender_compress": 1.256888,
+          "sender_hash": 0.349944,
+          "sender_total": 2.039369,
+          "receiver_expand": 0.437557,
+          "receiver_compress": 1.207404,
+          "receiver_hash": 0.190054,
+          "receiver_total": 1.836329,
+          "combined": 3.87686
+        }
+      ]
+    },
+    "sta-20-release-new": {
+      "median_ms": {
+        "sender_expand": 1.441232,
+        "sender_compress": 4.266488,
+        "sender_hash": 1.415213,
+        "sender_total": 7.124244,
+        "receiver_expand": 1.476227,
+        "receiver_compress": 4.261959,
+        "receiver_hash": 0.748868,
+        "receiver_total": 6.492804,
+        "combined": 13.620245
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.446341,
+          "sender_compress": 4.260196,
+          "sender_hash": 1.415293,
+          "sender_total": 7.124244,
+          "receiver_expand": 1.482258,
+          "receiver_compress": 4.261959,
+          "receiver_hash": 0.74951,
+          "receiver_total": 6.492804,
+          "combined": 13.624863000000001
+        },
+        {
+          "sender_expand": 1.439979,
+          "sender_compress": 4.266488,
+          "sender_hash": 1.412768,
+          "sender_total": 7.120888,
+          "receiver_expand": 1.474804,
+          "receiver_compress": 4.252632,
+          "receiver_hash": 0.748868,
+          "receiver_total": 6.478639,
+          "combined": 13.597242999999999
+        },
+        {
+          "sender_expand": 1.441232,
+          "sender_compress": 4.26786,
+          "sender_hash": 1.415213,
+          "sender_total": 7.128873,
+          "receiver_expand": 1.476227,
+          "receiver_compress": 4.266768,
+          "receiver_hash": 0.748037,
+          "receiver_total": 6.495119,
+          "combined": 13.620245
+        }
+      ]
+    },
+    "sta-20-release-old": {
+      "median_ms": {
+        "sender_expand": 1.52072,
+        "sender_compress": 4.341367,
+        "sender_hash": 1.412457,
+        "sender_total": 7.278573,
+        "receiver_expand": 1.643108,
+        "receiver_compress": 4.386411,
+        "receiver_hash": 0.989077,
+        "receiver_total": 7.014229,
+        "combined": 14.303332
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.515841,
+          "sender_compress": 4.341397,
+          "sender_hash": 1.412457,
+          "sender_total": 7.275155,
+          "receiver_expand": 1.638239,
+          "receiver_compress": 4.386411,
+          "receiver_hash": 0.983206,
+          "receiver_total": 7.007937,
+          "combined": 14.278452999999999
+        },
+        {
+          "sender_expand": 1.52072,
+          "sender_compress": 4.338181,
+          "sender_hash": 1.422938,
+          "sender_total": 7.279333,
+          "receiver_expand": 1.643108,
+          "receiver_compress": 4.383736,
+          "receiver_hash": 0.989077,
+          "receiver_total": 7.014229,
+          "combined": 14.303332
+        },
+        {
+          "sender_expand": 1.522473,
+          "sender_compress": 4.341367,
+          "sender_hash": 1.412387,
+          "sender_total": 7.278573,
+          "receiver_expand": 1.646214,
+          "receiver_compress": 4.390749,
+          "receiver_hash": 0.992524,
+          "receiver_total": 7.023737,
+          "combined": 14.31359
+        }
+      ]
+    },
+    "sta-20-same-new": {
+      "median_ms": {
+        "sender_expand": 1.442865,
+        "sender_compress": 4.233896,
+        "sender_hash": 1.412227,
+        "sender_total": 7.091453,
+        "receiver_expand": 1.473843,
+        "receiver_compress": 4.223157,
+        "receiver_hash": 0.75006,
+        "receiver_total": 6.450837,
+        "combined": 13.545145,
+        "sender_transpose": 3.51597,
+        "receiver_transpose": 3.51184,
+        "receiver_pre_transpose": 0.713312,
+        "verification": 1.7471,
+        "including_verify": 15.295419
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.438677,
+          "sender_compress": 4.243575,
+          "sender_hash": 1.410665,
+          "sender_total": 7.092915,
+          "receiver_expand": 1.473843,
+          "receiver_compress": 4.225802,
+          "receiver_hash": 0.75006,
+          "receiver_total": 6.450837,
+          "combined": 13.550165,
+          "sender_transpose": 3.52294,
+          "receiver_transpose": 3.51184,
+          "receiver_pre_transpose": 0.715006,
+          "verification": 1.7471,
+          "including_verify": 15.295418999999999
+        },
+        {
+          "sender_expand": 1.443105,
+          "sender_compress": 4.233896,
+          "sender_hash": 1.4138,
+          "sender_total": 7.091453,
+          "receiver_expand": 1.482058,
+          "receiver_compress": 4.222265,
+          "receiver_hash": 0.748017,
+          "receiver_total": 6.451618,
+          "combined": 13.545145,
+          "sender_transpose": 3.5159,
+          "receiver_transpose": 3.50925,
+          "receiver_pre_transpose": 0.713312,
+          "verification": 1.74347,
+          "including_verify": 15.289367999999998
+        },
+        {
+          "sender_expand": 1.442865,
+          "sender_compress": 4.23072,
+          "sender_hash": 1.412227,
+          "sender_total": 7.090511,
+          "receiver_expand": 1.473842,
+          "receiver_compress": 4.223157,
+          "receiver_hash": 0.750562,
+          "receiver_total": 6.448101,
+          "combined": 13.539384,
+          "sender_transpose": 3.51597,
+          "receiver_transpose": 3.51279,
+          "receiver_pre_transpose": 0.711619,
+          "verification": 1.95846,
+          "including_verify": 15.498556999999998
+        }
+      ]
+    },
+    "sta-20-same-old": {
+      "median_ms": {
+        "sender_expand": 1.525118,
+        "sender_compress": 4.322682,
+        "sender_hash": 1.415724,
+        "sender_total": 7.267902,
+        "receiver_expand": 1.639462,
+        "receiver_compress": 4.355635,
+        "receiver_hash": 0.993075,
+        "receiver_total": 6.992167,
+        "combined": 14.254288,
+        "sender_transpose": 3.58336,
+        "receiver_transpose": 3.61013,
+        "receiver_pre_transpose": 0.748378,
+        "verification": 1.76721,
+        "including_verify": 16.020776
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.525118,
+          "sender_compress": 4.322682,
+          "sender_hash": 1.416005,
+          "sender_total": 7.267902,
+          "receiver_expand": 1.639462,
+          "receiver_compress": 4.361705,
+          "receiver_hash": 0.99634,
+          "receiver_total": 6.993039,
+          "combined": 14.254287999999999,
+          "sender_transpose": 3.58252,
+          "receiver_transpose": 3.61013,
+          "receiver_pre_transpose": 0.750391,
+          "verification": 1.76721,
+          "including_verify": 16.020776
+        },
+        {
+          "sender_expand": 1.518165,
+          "sender_compress": 4.316331,
+          "sender_hash": 1.407419,
+          "sender_total": 7.243817,
+          "receiver_expand": 1.628982,
+          "receiver_compress": 4.353019,
+          "receiver_hash": 0.988846,
+          "receiver_total": 6.973132,
+          "combined": 14.216559,
+          "sender_transpose": 3.58336,
+          "receiver_transpose": 3.60419,
+          "receiver_pre_transpose": 0.748378,
+          "verification": 1.76873,
+          "including_verify": 15.984511
+        },
+        {
+          "sender_expand": 1.526571,
+          "sender_compress": 4.324196,
+          "sender_hash": 1.415724,
+          "sender_total": 7.269045,
+          "receiver_expand": 1.641355,
+          "receiver_compress": 4.355635,
+          "receiver_hash": 0.993075,
+          "receiver_total": 6.992167,
+          "combined": 14.264067,
+          "sender_transpose": 3.59255,
+          "receiver_transpose": 3.61151,
+          "receiver_pre_transpose": 0.745983,
+          "verification": 1.76489,
+          "including_verify": 16.029827
+        }
+      ]
+    },
+    "sta-20-split-new": {
+      "median_ms": {
+        "sender_expand": 1.537471,
+        "sender_compress": 3.152066,
+        "sender_hash": 1.414131,
+        "sender_total": 6.108347,
+        "receiver_expand": 1.544915,
+        "receiver_compress": 3.613388,
+        "receiver_hash": 0.740072,
+        "receiver_total": 5.901681,
+        "combined": 12.012393,
+        "sender_transpose": 2.65242,
+        "receiver_transpose": 3.05619,
+        "receiver_pre_transpose": 0.555929,
+        "verification": 1.52694,
+        "including_verify": 13.546483
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.543372,
+          "sender_compress": 3.152066,
+          "sender_hash": 1.413219,
+          "sender_total": 6.108347,
+          "receiver_expand": 1.544224,
+          "receiver_compress": 3.613388,
+          "receiver_hash": 0.739601,
+          "receiver_total": 5.901681,
+          "combined": 12.012393,
+          "sender_transpose": 2.65242,
+          "receiver_transpose": 3.05619,
+          "receiver_pre_transpose": 0.555929,
+          "verification": 1.52521,
+          "including_verify": 13.546482999999998
+        },
+        {
+          "sender_expand": 1.53178,
+          "sender_compress": 3.157026,
+          "sender_hash": 1.414131,
+          "sender_total": 6.111593,
+          "receiver_expand": 1.544915,
+          "receiver_compress": 3.713696,
+          "receiver_hash": 0.740072,
+          "receiver_total": 5.996659,
+          "combined": 12.099956,
+          "sender_transpose": 2.66891,
+          "receiver_transpose": 3.13786,
+          "receiver_pre_transpose": 0.571116,
+          "verification": 1.52705,
+          "including_verify": 13.630838
+        },
+        {
+          "sender_expand": 1.537471,
+          "sender_compress": 3.118593,
+          "sender_hash": 1.419571,
+          "sender_total": 6.083801,
+          "receiver_expand": 1.552399,
+          "receiver_compress": 3.560179,
+          "receiver_hash": 0.740442,
+          "receiver_total": 5.860895,
+          "combined": 11.958693,
+          "sender_transpose": 2.62743,
+          "receiver_transpose": 3.01655,
+          "receiver_pre_transpose": 0.549897,
+          "verification": 1.52694,
+          "including_verify": 13.487328000000002
+        }
+      ]
+    },
+    "sta-20-split-old": {
+      "median_ms": {
+        "sender_expand": 1.569671,
+        "sender_compress": 3.154821,
+        "sender_hash": 1.416475,
+        "sender_total": 6.14724,
+        "receiver_expand": 1.68673,
+        "receiver_compress": 3.626402,
+        "receiver_hash": 0.96336,
+        "receiver_total": 6.277182,
+        "combined": 12.441052,
+        "sender_transpose": 2.65681,
+        "receiver_transpose": 3.03464,
+        "receiver_pre_transpose": 0.588489,
+        "verification": 1.55225,
+        "including_verify": 14.039096
+      },
+      "process_ms": [
+        {
+          "sender_expand": 1.573629,
+          "sender_compress": 3.154821,
+          "sender_hash": 1.420933,
+          "sender_total": 6.14724,
+          "receiver_expand": 1.698342,
+          "receiver_compress": 3.617285,
+          "receiver_hash": 0.99061,
+          "receiver_total": 6.282963,
+          "combined": 12.489173000000001,
+          "sender_transpose": 2.65681,
+          "receiver_transpose": 3.01342,
+          "receiver_pre_transpose": 0.595091,
+          "verification": 1.55225,
+          "including_verify": 14.039096
+        },
+        {
+          "sender_expand": 1.569671,
+          "sender_compress": 3.145585,
+          "sender_hash": 1.416475,
+          "sender_total": 6.131991,
+          "receiver_expand": 1.68673,
+          "receiver_compress": 3.626402,
+          "receiver_hash": 0.96336,
+          "receiver_total": 6.273716,
+          "combined": 12.418571,
+          "sender_transpose": 2.64223,
+          "receiver_transpose": 3.03464,
+          "receiver_pre_transpose": 0.583991,
+          "verification": 1.55177,
+          "including_verify": 13.979978000000001
+        },
+        {
+          "sender_expand": 1.564491,
+          "sender_compress": 3.162586,
+          "sender_hash": 1.416325,
+          "sender_total": 6.159663,
+          "receiver_expand": 1.683594,
+          "receiver_compress": 3.654084,
+          "receiver_hash": 0.945545,
+          "receiver_total": 6.277182,
+          "combined": 12.441051999999999,
+          "sender_transpose": 2.66101,
+          "receiver_transpose": 3.07104,
+          "receiver_pre_transpose": 0.588489,
+          "verification": 1.76392,
+          "including_verify": 14.206955
+        }
+      ]
+    },
+    "sta-21-release-new": {
+      "median_ms": {
+        "sender_expand": 3.651369,
+        "sender_compress": 8.245738,
+        "sender_hash": 2.835426,
+        "sender_total": 14.745106,
+        "receiver_expand": 3.646349,
+        "receiver_compress": 8.271928,
+        "receiver_hash": 1.495643,
+        "receiver_total": 13.419441,
+        "combined": 28.174725
+      },
+      "process_ms": [
+        {
+          "sender_expand": 3.663702,
+          "sender_compress": 8.245738,
+          "sender_hash": 2.83261,
+          "sender_total": 14.754914,
+          "receiver_expand": 3.667659,
+          "receiver_compress": 8.283859,
+          "receiver_hash": 1.495643,
+          "receiver_total": 13.442693,
+          "combined": 28.206693
+        },
+        {
+          "sender_expand": 3.64102,
+          "sender_compress": 8.242393,
+          "sender_hash": 2.835426,
+          "sender_total": 14.721522,
+          "receiver_expand": 3.646349,
+          "receiver_compress": 8.248273,
+          "receiver_hash": 1.492136,
+          "receiver_total": 13.384175,
+          "combined": 28.118940000000002
+        },
+        {
+          "sender_expand": 3.651369,
+          "sender_compress": 8.252321,
+          "sender_hash": 2.836006,
+          "sender_total": 14.745106,
+          "receiver_expand": 3.642672,
+          "receiver_compress": 8.271928,
+          "receiver_hash": 1.496875,
+          "receiver_total": 13.419441,
+          "combined": 28.174725000000002
+        }
+      ]
+    },
+    "sta-21-release-old": {
+      "median_ms": {
+        "sender_expand": 3.768116,
+        "sender_compress": 8.436224,
+        "sender_hash": 2.839343,
+        "sender_total": 15.046668,
+        "receiver_expand": 3.811037,
+        "receiver_compress": 8.467031,
+        "receiver_hash": 2.299204,
+        "receiver_total": 14.577402,
+        "combined": 29.667121
+      },
+      "process_ms": [
+        {
+          "sender_expand": 3.768116,
+          "sender_compress": 8.436224,
+          "sender_hash": 2.839343,
+          "sender_total": 15.046668,
+          "receiver_expand": 3.811037,
+          "receiver_compress": 8.467031,
+          "receiver_hash": 2.299204,
+          "receiver_total": 14.577402,
+          "combined": 29.667121
+        },
+        {
+          "sender_expand": 3.756044,
+          "sender_compress": 8.416747,
+          "sender_hash": 2.839563,
+          "sender_total": 15.002466,
+          "receiver_expand": 3.816036,
+          "receiver_compress": 8.372816,
+          "receiver_hash": 2.300536,
+          "receiver_total": 14.480813,
+          "combined": 29.506722
+        },
+        {
+          "sender_expand": 3.768387,
+          "sender_compress": 8.442176,
+          "sender_hash": 2.83844,
+          "sender_total": 15.054845,
+          "receiver_expand": 3.810907,
+          "receiver_compress": 8.474045,
+          "receiver_hash": 2.296418,
+          "receiver_total": 14.595096,
+          "combined": 29.688752
+        }
+      ]
+    }
+  },
+  "sender_only": {
+    "reg-old": {
+      "process_ms": [
+        {
+          "transpose": 2.03295,
+          "total": 5.418409,
+          "expand": 1.969357
+        },
+        {
+          "transpose": 2.05105,
+          "total": 5.446311,
+          "expand": 1.972423
+        },
+        {
+          "transpose": 2.02639,
+          "total": 5.44543,
+          "expand": 1.99712
+        }
+      ],
+      "median_ms": {
+        "transpose": 2.03295,
+        "total": 5.44543,
+        "expand": 1.972423
+      }
+    },
+    "reg-new": {
+      "process_ms": [
+        {
+          "transpose": 2.0201,
+          "total": 5.405324,
+          "expand": 1.967064
+        },
+        {
+          "transpose": 2.03912,
+          "total": 5.433287,
+          "expand": 1.966602
+        },
+        {
+          "transpose": 2.02622,
+          "total": 5.427155,
+          "expand": 1.973445
+        }
+      ],
+      "median_ms": {
+        "transpose": 2.02622,
+        "total": 5.427155,
+        "expand": 1.967064
+      }
+    },
+    "sta-old": {
+      "process_ms": [
+        {
+          "transpose": 2.6103,
+          "total": 6.047754,
+          "expand": 1.505421
+        },
+        {
+          "transpose": 2.59761,
+          "total": 6.022938,
+          "expand": 1.50447
+        },
+        {
+          "transpose": 2.57564,
+          "total": 6.021786,
+          "expand": 1.514769
+        }
+      ],
+      "median_ms": {
+        "transpose": 2.59761,
+        "total": 6.022938,
+        "expand": 1.505421
+      }
+    },
+    "sta-new": {
+      "process_ms": [
+        {
+          "transpose": 2.86231,
+          "total": 6.217551,
+          "expand": 1.407268
+        },
+        {
+          "transpose": 2.6867,
+          "total": 6.065787,
+          "expand": 1.430872
+        },
+        {
+          "transpose": 2.67072,
+          "total": 6.03518,
+          "expand": 1.425973
+        }
+      ],
+      "median_ms": {
+        "transpose": 2.6867,
+        "total": 6.065787,
+        "expand": 1.425973
+      }
+    }
+  },
+  "controls": {
+    "pf": {
+      "15-p128-b1": {
+        "sender_expand": 2.657142,
+        "sender_compress": 4.346121,
+        "sender_hash": 1.4185,
+        "sender_total": 8.430759,
+        "receiver_expand": 2.711689,
+        "receiver_compress": 4.372946,
+        "receiver_hash": 1.004931,
+        "receiver_total": 8.094095,
+        "combined": 16.510131,
+        "sender_transpose": 3.58918,
+        "receiver_transpose": 3.60839,
+        "receiver_pre_transpose": 0.760179,
+        "verification": 1.75761,
+        "including_verify": 18.266585
+      },
+      "15-p8-b0": {
+        "sender_expand": 1.456816,
+        "sender_compress": 4.356791,
+        "sender_hash": 1.418589,
+        "sender_total": 7.23456,
+        "receiver_expand": 1.578638,
+        "receiver_compress": 4.370306,
+        "receiver_hash": 1.035659,
+        "receiver_total": 6.99069,
+        "combined": 14.229424,
+        "sender_transpose": 3.59787,
+        "receiver_transpose": 3.605,
+        "receiver_pre_transpose": 0.764909,
+        "verification": 1.75937,
+        "including_verify": 15.986788
+      },
+      "15-p8-b1": {
+        "sender_expand": 1.458153,
+        "sender_compress": 4.339574,
+        "sender_hash": 1.418173,
+        "sender_total": 7.211623,
+        "receiver_expand": 1.48539,
+        "receiver_compress": 4.359846,
+        "receiver_hash": 1.030299,
+        "receiver_total": 6.879297,
+        "combined": 14.103969,
+        "sender_transpose": 3.59177,
+        "receiver_transpose": 3.601775,
+        "receiver_pre_transpose": 0.759132,
+        "verification": 1.758925,
+        "including_verify": 15.866962
+      },
+      "7-p128-b1": {
+        "sender_expand": 2.209562,
+        "sender_compress": 3.589263,
+        "sender_hash": 1.417527,
+        "sender_total": 7.214533,
+        "receiver_expand": 2.245944,
+        "receiver_compress": 3.773362,
+        "receiver_hash": 0.922052,
+        "receiver_total": 6.93161,
+        "combined": 14.153567,
+        "sender_transpose": 3.047905,
+        "receiver_transpose": 3.18921,
+        "receiver_pre_transpose": 0.582933,
+        "verification": 1.648575,
+        "including_verify": 15.803877
+      },
+      "7-p8-b0": {
+        "sender_expand": 1.521992,
+        "sender_compress": 3.151826,
+        "sender_hash": 1.417868,
+        "sender_total": 6.090859,
+        "receiver_expand": 1.642092,
+        "receiver_compress": 3.600223,
+        "receiver_hash": 0.993882,
+        "receiver_total": 6.241501,
+        "combined": 12.36196,
+        "sender_transpose": 2.65088,
+        "receiver_transpose": 2.991975,
+        "receiver_pre_transpose": 0.601819,
+        "verification": 1.6529,
+        "including_verify": 14.014569
+      },
+      "7-p8-b1": {
+        "sender_expand": 1.533253,
+        "sender_compress": 3.193614,
+        "sender_hash": 1.41666,
+        "sender_total": 6.137381,
+        "receiver_expand": 1.572522,
+        "receiver_compress": 3.647922,
+        "receiver_hash": 0.987774,
+        "receiver_total": 6.201992,
+        "combined": 12.337961,
+        "sender_transpose": 2.69206,
+        "receiver_transpose": 3.029135,
+        "receiver_pre_transpose": 0.607835,
+        "verification": 1.54673,
+        "including_verify": 13.881718
+      }
+    },
+    "tail": {
+      "15-tail0": {
+        "sender_expand": 1.455007,
+        "sender_compress": 4.350915,
+        "sender_hash": 1.414641,
+        "sender_total": 7.224892,
+        "receiver_expand": 1.504759,
+        "receiver_compress": 4.372866,
+        "receiver_hash": 1.038239,
+        "receiver_total": 6.913962,
+        "combined": 14.130318,
+        "sender_transpose": 3.5956,
+        "receiver_transpose": 3.60553,
+        "receiver_pre_transpose": 0.76045,
+        "verification": 1.56702,
+        "including_verify": 15.695816
+      },
+      "15-tail312": {
+        "sender_expand": 2.209967,
+        "sender_compress": 4.559795,
+        "sender_hash": 1.421785,
+        "sender_total": 8.269974,
+        "receiver_expand": 2.215888,
+        "receiver_compress": 4.558463,
+        "receiver_hash": 1.057325,
+        "receiver_total": 7.885406,
+        "combined": 16.077966,
+        "sender_transpose": 3.71261,
+        "receiver_transpose": 3.6907,
+        "receiver_pre_transpose": 0.865336,
+        "verification": 1.57104,
+        "including_verify": 17.801373
+      },
+      "15-tail40": {
+        "sender_expand": 1.518576,
+        "sender_compress": 4.365923,
+        "sender_hash": 1.416525,
+        "sender_total": 7.303509,
+        "receiver_expand": 1.563851,
+        "receiver_compress": 4.395678,
+        "receiver_hash": 1.062304,
+        "receiver_total": 7.021242,
+        "combined": 14.321655,
+        "sender_transpose": 3.59615,
+        "receiver_transpose": 3.60444,
+        "receiver_pre_transpose": 0.790045,
+        "verification": 1.56271,
+        "including_verify": 15.883036
+      },
+      "7-tail0": {
+        "sender_expand": 1.525148,
+        "sender_compress": 3.114626,
+        "sender_hash": 1.415613,
+        "sender_total": 6.060387,
+        "receiver_expand": 1.611239,
+        "receiver_compress": 3.740124,
+        "receiver_hash": 0.91049,
+        "receiver_total": 6.262425,
+        "combined": 12.313455,
+        "sender_transpose": 2.61577,
+        "receiver_transpose": 3.16238,
+        "receiver_pre_transpose": 0.582839,
+        "verification": 1.37671,
+        "including_verify": 13.693265
+      },
+      "7-tail312": {
+        "sender_expand": 2.449635,
+        "sender_compress": 4.068899,
+        "sender_hash": 1.426083,
+        "sender_total": 7.93058,
+        "receiver_expand": 2.445738,
+        "receiver_compress": 4.135954,
+        "receiver_hash": 1.135,
+        "receiver_total": 7.689591,
+        "combined": 15.654024,
+        "sender_transpose": 3.15507,
+        "receiver_transpose": 3.21625,
+        "receiver_pre_transpose": 0.916131,
+        "verification": 1.55553,
+        "including_verify": 17.192667
+      },
+      "7-tail40": {
+        "sender_expand": 1.511894,
+        "sender_compress": 3.37868,
+        "sender_hash": 1.418539,
+        "sender_total": 6.304724,
+        "receiver_expand": 1.592694,
+        "receiver_compress": 3.820395,
+        "receiver_hash": 0.962657,
+        "receiver_total": 6.378482,
+        "combined": 12.682876,
+        "sender_transpose": 2.8216,
+        "receiver_transpose": 3.20145,
+        "receiver_pre_transpose": 0.618765,
+        "verification": 1.38827,
+        "including_verify": 14.072828
+      }
+    },
+    "h": {
+      "15-sta-h0": {
+        "sender_expand": 1.457286,
+        "sender_compress": 4.353149,
+        "sender_hash": 1.421991,
+        "sender_total": 7.239715,
+        "receiver_expand": 1.48599,
+        "receiver_compress": 4.359461,
+        "receiver_hash": 1.028605,
+        "receiver_total": 6.882131,
+        "combined": 14.121266,
+        "sender_transpose": 3.60102,
+        "receiver_transpose": 3.603115,
+        "receiver_pre_transpose": 0.75531,
+        "verification": 1.56322,
+        "including_verify": 15.680852
+      },
+      "15-sta-h1": {
+        "sender_expand": 1.454917,
+        "sender_compress": 4.346542,
+        "sender_hash": 1.41628,
+        "sender_total": 7.21825,
+        "receiver_expand": 1.484277,
+        "receiver_compress": 4.339189,
+        "receiver_hash": 1.21024,
+        "receiver_total": 7.035303,
+        "combined": 14.256168,
+        "sender_transpose": 3.592735,
+        "receiver_transpose": 3.586015,
+        "receiver_pre_transpose": 0.750005,
+        "verification": 1.559575,
+        "including_verify": 15.816508
+      },
+      "15-sta-h2": {
+        "sender_expand": 1.447999,
+        "sender_compress": 4.195885,
+        "sender_hash": 1.415899,
+        "sender_total": 7.064883,
+        "receiver_expand": 1.474223,
+        "receiver_compress": 4.202739,
+        "receiver_hash": 0.748182,
+        "receiver_total": 6.429036,
+        "combined": 13.493233,
+        "sender_transpose": 3.49874,
+        "receiver_transpose": 3.492115,
+        "receiver_pre_transpose": 0.708542,
+        "verification": 1.535425,
+        "including_verify": 15.031555
+      },
+      "7-sta-h0": {
+        "sender_expand": 1.528369,
+        "sender_compress": 3.173135,
+        "sender_hash": 1.420999,
+        "sender_total": 6.115105,
+        "receiver_expand": 1.564668,
+        "receiver_compress": 3.65728,
+        "receiver_hash": 0.94287,
+        "receiver_total": 6.161282,
+        "combined": 12.294014,
+        "sender_transpose": 2.672415,
+        "receiver_transpose": 3.0839,
+        "receiver_pre_transpose": 0.573426,
+        "verification": 1.367745,
+        "including_verify": 13.66411
+      },
+      "7-sta-h1": {
+        "sender_expand": 1.519894,
+        "sender_compress": 3.138055,
+        "sender_hash": 1.415424,
+        "sender_total": 6.074089,
+        "receiver_expand": 1.563349,
+        "receiver_compress": 3.63355,
+        "receiver_hash": 0.975226,
+        "receiver_total": 6.151698,
+        "combined": 12.234948,
+        "sender_transpose": 2.63005,
+        "receiver_transpose": 3.052115,
+        "receiver_pre_transpose": 0.581236,
+        "verification": 1.379295,
+        "including_verify": 13.612575
+      },
+      "7-sta-h2": {
+        "sender_expand": 1.520244,
+        "sender_compress": 3.126754,
+        "sender_hash": 1.418424,
+        "sender_total": 6.074343,
+        "receiver_expand": 1.542826,
+        "receiver_compress": 3.467179,
+        "receiver_hash": 0.739216,
+        "receiver_total": 5.763348,
+        "combined": 11.835787,
+        "sender_transpose": 2.62894,
+        "receiver_transpose": 2.943095,
+        "receiver_pre_transpose": 0.528528,
+        "verification": 1.433855,
+        "including_verify": 13.271645
+      }
+    }
+  },
+  "controls_method": "pf varied prefetch distance (blocks) with and without batch fencing, h compared original, wide cached and wide streamed receiver hash; 2 processes each of 31 (pf) or 41 (h) samples. tail used 1 process of 41 samples with 0/40/312 final trees cached.",
+  "fills_mib_equivalent": {
+    "15-batch-1": {
+      "tx_leaves": {
+        "dram": 2.994,
+        "ccx": 0.053,
+        "demand": 0.007,
+        "remote": 0.0
+      },
+      "tx_prepare": {
+        "dram": 3.503,
+        "ccx": 2.05,
+        "demand": 1.965,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 12.468,
+        "ccx": 1.455,
+        "demand": 2.246,
+        "remote": 0.0
+      },
+      "rx_leaves": {
+        "dram": 2.909,
+        "ccx": 0.051,
+        "demand": 0.032,
+        "remote": 0.0
+      },
+      "rx_prepare": {
+        "dram": 3.557,
+        "ccx": 2.044,
+        "demand": 1.996,
+        "remote": 0.0
+      },
+      "rx_transpose": {
+        "dram": 12.427,
+        "ccx": 1.435,
+        "demand": 2.316,
+        "remote": 0.0
+      }
+    },
+    "15-off-1": {
+      "tx_leaves": {
+        "dram": 2.562,
+        "ccx": 0.055,
+        "demand": 0.026,
+        "remote": 0.0
+      },
+      "tx_prepare": {
+        "dram": 3.506,
+        "ccx": 2.099,
+        "demand": 2.002,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 13.08,
+        "ccx": 1.322,
+        "demand": 2.621,
+        "remote": 0.0
+      },
+      "rx_leaves": {
+        "dram": 3.35,
+        "ccx": 0.048,
+        "demand": 0.044,
+        "remote": 0.0
+      },
+      "rx_prepare": {
+        "dram": 3.647,
+        "ccx": 2.012,
+        "demand": 2.072,
+        "remote": 0.0
+      },
+      "rx_transpose": {
+        "dram": 12.77,
+        "ccx": 1.256,
+        "demand": 2.328,
+        "remote": 0.0
+      }
+    },
+    "15-ref-1": {
+      "tx_leaves": {
+        "dram": 2.607,
+        "ccx": 0.047,
+        "demand": 0.008,
+        "remote": 0.0
+      },
+      "tx_prepare": {
+        "dram": 3.21,
+        "ccx": 2.334,
+        "demand": 1.911,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 12.822,
+        "ccx": 1.092,
+        "demand": 2.518,
+        "remote": 0.0
+      },
+      "rx_leaves": {
+        "dram": 2.235,
+        "ccx": 0.056,
+        "demand": 0.032,
+        "remote": 0.0
+      },
+      "rx_prepare": {
+        "dram": 3.343,
+        "ccx": 2.233,
+        "demand": 1.922,
+        "remote": 0.0
+      },
+      "rx_transpose": {
+        "dram": 13.232,
+        "ccx": 1.065,
+        "demand": 2.648,
+        "remote": 0.0
+      }
+    },
+    "15-reg-1": {
+      "tx_leaves": {
+        "dram": 0.183,
+        "ccx": 0.017,
+        "demand": 0.141,
+        "remote": 0.0
+      },
+      "tx_prepare": {
+        "dram": 0.0,
+        "ccx": 0.0,
+        "demand": 0.0,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 10.237,
+        "ccx": 0.877,
+        "demand": 1.27,
+        "remote": 0.0
+      },
+      "rx_leaves": {
+        "dram": 0.185,
+        "ccx": 0.011,
+        "demand": 0.15,
+        "remote": 0.0
+      },
+      "rx_prepare": {
+        "dram": 0.001,
+        "ccx": 0.0,
+        "demand": 0.0,
+        "remote": 0.0
+      },
+      "rx_transpose": {
+        "dram": 10.763,
+        "ccx": 0.948,
+        "demand": 1.568,
+        "remote": 0.0
+      }
+    },
+    "7-batch-1": {
+      "tx_leaves": {
+        "dram": 2.25,
+        "ccx": 0.042,
+        "demand": 0.007,
+        "remote": 0.005
+      },
+      "tx_prepare": {
+        "dram": 1.179,
+        "ccx": 4.233,
+        "demand": 1.035,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 5.068,
+        "ccx": 1.816,
+        "demand": 0.621,
+        "remote": 0.002
+      },
+      "rx_leaves": {
+        "dram": 2.605,
+        "ccx": 0.045,
+        "demand": 0.031,
+        "remote": 0.007
+      },
+      "rx_prepare": {
+        "dram": 1.972,
+        "ccx": 3.473,
+        "demand": 1.445,
+        "remote": 0.003
+      },
+      "rx_transpose": {
+        "dram": 7.304,
+        "ccx": 2.186,
+        "demand": 1.131,
+        "remote": 0.002
+      }
+    },
+    "7-off-1": {
+      "tx_leaves": {
+        "dram": 1.069,
+        "ccx": 0.054,
+        "demand": 0.014,
+        "remote": 0.008
+      },
+      "tx_prepare": {
+        "dram": 3.028,
+        "ccx": 2.513,
+        "demand": 1.859,
+        "remote": 0.002
+      },
+      "tx_transpose": {
+        "dram": 12.964,
+        "ccx": 1.006,
+        "demand": 2.614,
+        "remote": 0.002
+      },
+      "rx_leaves": {
+        "dram": 3.32,
+        "ccx": 0.044,
+        "demand": 0.048,
+        "remote": 0.006
+      },
+      "rx_prepare": {
+        "dram": 3.263,
+        "ccx": 2.286,
+        "demand": 1.844,
+        "remote": 0.002
+      },
+      "rx_transpose": {
+        "dram": 11.012,
+        "ccx": 1.827,
+        "demand": 1.993,
+        "remote": 0.002
+      }
+    },
+    "7-ref-1": {
+      "tx_leaves": {
+        "dram": 1.72,
+        "ccx": 0.069,
+        "demand": 0.006,
+        "remote": 0.005
+      },
+      "tx_prepare": {
+        "dram": 1.171,
+        "ccx": 4.196,
+        "demand": 1.036,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 5.035,
+        "ccx": 1.711,
+        "demand": 0.673,
+        "remote": 0.002
+      },
+      "rx_leaves": {
+        "dram": 1.548,
+        "ccx": 0.075,
+        "demand": 0.03,
+        "remote": 0.007
+      },
+      "rx_prepare": {
+        "dram": 1.886,
+        "ccx": 3.57,
+        "demand": 1.414,
+        "remote": 0.004
+      },
+      "rx_transpose": {
+        "dram": 7.892,
+        "ccx": 2.113,
+        "demand": 1.407,
+        "remote": 0.002
+      }
+    },
+    "7-reg-1": {
+      "tx_leaves": {
+        "dram": 0.142,
+        "ccx": 0.034,
+        "demand": 0.037,
+        "remote": 0.002
+      },
+      "tx_prepare": {
+        "dram": 0.0,
+        "ccx": 0.0,
+        "demand": 0.0,
+        "remote": 0.0
+      },
+      "tx_transpose": {
+        "dram": 5.021,
+        "ccx": 0.441,
+        "demand": 0.118,
+        "remote": 0.001
+      },
+      "rx_leaves": {
+        "dram": 0.17,
+        "ccx": 0.005,
+        "demand": 0.058,
+        "remote": 0.007
+      },
+      "rx_prepare": {
+        "dram": 0.001,
+        "ccx": 0.001,
+        "demand": 0.0,
+        "remote": 0.0
+      },
+      "rx_transpose": {
+        "dram": 6.001,
+        "ccx": 0.548,
+        "demand": 0.531,
+        "remote": 0.002
+      }
+    }
+  },
+  "fixed_seed_output_matches": {
+    "reg-1048575": "6b19ae1f2b85dc96d0448b9e43b4936e",
+    "reg-1048576": "fc5f639b0c6b8acaf593e889b6877e92",
+    "reg-1048577": "07616abbf41d221fa8302255f1cad35c",
+    "reg-1048591": "f44072c758f7ab31f0d053badc007d66",
+    "reg-1048704": "c3f32abe5ca24673cf7348c8c3f6fb6d",
+    "reg-2097152": "0a3849f60a0d96c0d768d38deb8b08ba",
+    "reg-262144": "992c4ea0a8c6d1d8f88ca552acbcd7f1",
+    "reg-65536": "d6e11c7f3c37839de9fe2a8dd1395a7a",
+    "reg-8192": "ab0c49137e91773c8ba8640d8860ab53",
+    "sta-1048575": "f281ef889f2103ab46c25a199f179f57",
+    "sta-1048576": "2e674c0b339dc2309e0a9de3d2c7b534",
+    "sta-1048577": "445bface58784717a8e699418767e0cb",
+    "sta-1048591": "1b869a2779c2e63e5926e60cb712e760",
+    "sta-1048704": "e63723ab581b23792b74f62e6c31124c",
+    "sta-2097152": "9fae531e694b23e618f2d4455848d7cf",
+    "sta-262144": "ac43430770109941d42593ba957bf885",
+    "sta-65536": "fa0b188bcc9e9ccbe17d2f4af5a6058b",
+    "sta-8192": "ae490b44b1508cce785393e7a22d016e"
+  }
+}

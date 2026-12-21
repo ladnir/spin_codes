@@ -51,7 +51,7 @@ class BoltCommunicationTests(unittest.TestCase):
                                             "ligerito_standalone.json")]
         bolt_commit = json.loads((root / "data" / "bolt_x86_commitment.json").read_text())
         table = render(data, bolt, ligerito, bolt_commit)[root / "tables" / "pcs_standalone.tex"]
-        self.assertIn(r"Bolt-max (amortized)$^{*}$ & $2614^{*}$ & --- & $11.1^{*}$", table)
+        self.assertIn(r"Bolt-max (amortized)$^{*}$ & 1342 & $1273^{*}$ & $2614^{*}$ & --- & $11.1^{*}$", table)
         self.assertIn("Bolt communication model LF SHA-256", table)
 
 

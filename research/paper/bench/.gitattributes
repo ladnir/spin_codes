@@ -1,0 +1,9 @@
+*.sh text eol=lf
+*.cpp text eol=lf
+# Unified diffs have a context marker before any source indentation.
+*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+# Preserve the LF source bytes (including final blank lines) in the benchmark receipts.
+consumers/**/*.h text eol=lf whitespace=-blank-at-eof
+consumers/**/*.inc text eol=lf whitespace=-blank-at-eof
+consumers/**/*.py text eol=lf whitespace=-blank-at-eof
+consumers/streaming_receiver_test.cpp whitespace=-blank-at-eof

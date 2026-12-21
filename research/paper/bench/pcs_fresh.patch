@@ -1,0 +1,53 @@
+--- a/hypercat/native/spin/ffi.cpp
++++ b/hypercat/native/spin/ffi.cpp
+@@ -84,9 +84,9 @@
+     return work?static_cast<const NativeWorkspace*>(work)->work.bytes():0;
+ }
+ int hc_spin_workspace_set_output_stores(void* work,unsigned stores) noexcept {
+-    if(!work || stores>1) return 1;
++    if(!work || stores>2) return 1;
+     static_cast<NativeWorkspace*>(work)->stores=stores==0?
+-        spin::OutputStores::Streaming:spin::OutputStores::Cached;
++        spin::OutputStores::Streaming:stores==1?spin::OutputStores::Cached:spin::OutputStores::Fresh;
+     return 0;
+ }
+ 
+--- a/hypercat/src/spin.rs
++++ b/hypercat/src/spin.rs
+@@ -69,6 +69,7 @@
+     Streaming = 0,
+     /// Keep final output writes cached.
+     Cached = 1,
++    Fresh = 2,
+ }
+ 
+ fn set_output_stores(handle: NonNull<c_void>, stores: SpinOutputStores) -> Result<(), Error> {
+--- a/exploration/haraka-commit-bench/src/bin/spin_pipeline.rs
++++ b/exploration/haraka-commit-bench/src/bin/spin_pipeline.rs
+@@ -823,7 +823,7 @@
+         "commit" | "encode" | "tree" | "profile" | "prove" | "pcs-profile" | "open"
+     ));
+     assert!(matches!(c.lanes, 1 | 2 | 4));
+-    assert!(matches!(c.output_stores.as_str(), "streaming" | "cached"));
++    assert!(matches!(c.output_stores.as_str(), "streaming" | "cached" | "fresh"));
+     assert!(c.iterations > 0 && c.samples > 0);
+     c
+ }
+@@ -931,6 +931,8 @@
+     let mut work = EncoderWorkspace::new::<W>(&code)?;
+     work.set_output_stores(if c.output_stores == "cached" {
+         SpinOutputStores::Cached
++    } else if c.output_stores == "fresh" {
++        SpinOutputStores::Fresh
+     } else {
+         SpinOutputStores::Streaming
+     })?;
+@@ -1555,6 +1557,8 @@
+     let mut wide = EncoderWorkspace::new::<W>(pcs.code())?;
+     wide.set_output_stores(if c.output_stores == "cached" {
+         SpinOutputStores::Cached
++    } else if c.output_stores == "fresh" {
++        SpinOutputStores::Fresh
+     } else {
+         SpinOutputStores::Streaming
+     })?;

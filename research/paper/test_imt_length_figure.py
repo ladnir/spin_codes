@@ -67,7 +67,10 @@ class LengthFigureTests(unittest.TestCase):
         self.assertIn(r'p_{\mathrm{cancel}}',prefix)
         self.assertNotIn(r'\input{figures/imt_mixing_rounds}',text)
         main = (paper / 'main.tex').read_text()
-        self.assertIn(r'\input{engineering_appendix}', main.split(r'\appendix', 1)[1])
+        # The v1 engineering study remains available outside the Turbo paper.
+        appendix = main.split(r'\appendix', 1)[1]
+        self.assertNotIn(r'\input{engineering_appendix}', appendix)
+        self.assertIn(r'\input{turbo_appendix}', appendix)
         finite = (paper / 'finite_certificates.tex').read_text()
         self.assertIn(r'\ref{app:engineering}', finite)
         self.assertNotIn(r'\input{figures/imt_parameter_k_b}', finite)
