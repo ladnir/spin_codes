@@ -30,6 +30,7 @@ struct TurboBank {
     // oracle: the Reference kernel reads route and reverseMatrices; scalars:
     // the Reference and Portable kernels read the outer scalars.
     bool oracle,scalars;
+    BankedScratchPolicy scratchPolicy = BankedScratchPolicy::Automatic;
     std::array<std::uint32_t,64> regions{};
     std::array<std::uint32_t,64> shifts{};
     std::vector<std::uint32_t> epochs;
@@ -42,6 +43,22 @@ struct TurboBank {
     static std::uint32_t below(kernel::setup::Words& words,std::uint64_t n) noexcept {
         return std::uint32_t(kernel::setup::mulhi(words(),n));
     }
+    void updateStores() noexcept {
+#if defined(SPIN_GENERATED_INNER)
+        auto& plan=*live.certified22Plan;
+        if(kernel!=Backend::Avx512 || plan.k<524288 || plan.k>2097152)
+            return;
+        plan.bankedStores=true;
+        plan.cachedRegions=0;
+        // At 40 MiB of input and up, the Zen 4 sweep favored streaming.
+        if(scratchPolicy==BankedScratchPolicy::Streaming || plan.k>=1310720) return;
+        // A source region routes K/2 bytes. Retain up to 18 MiB across
+        // refreshes. Only a boundary epoch can straddle two regions.
+        const auto keep=(18u*1024*1024*2)/plan.k;
+        for(unsigned j=0;j<64;++j)
+            plan.cachedRegions |= std::uint64_t(regions[j]<keep)<<j;
+#endif
+    }
     void refresh(std::uint64_t routeSeed,std::uint64_t innerSeed) noexcept {
         using kernel::setup::Words;
         const auto& b=*bank.certified22Plan;
@@ -50,6 +67,7 @@ struct TurboBank {
         Words routeWords(routeSeed^0x62616e6b726f7574ULL);
         std::iota(regions.begin(),regions.end(),0U);
         for(unsigned n=64;n>1;--n) std::swap(regions[n-1],regions[below(routeWords,n)]);
+        updateStores();
         for(auto& shift:shifts) shift=below(routeWords,groups);
         const auto copyRoute=[&](const std::vector<std::uint32_t>& from,std::vector<std::uint32_t>& to) {
             for(unsigned region=0;region<64;++region) {
@@ -97,12 +115,30 @@ struct TurboBank {
         return bank.setupBytes()+live.setupBytes()+epochs.capacity()*sizeof(epochs[0])+bits.bytes();
     }
 };
+static bool fullStreamSupported(std::size_t k,Backend backend) noexcept {
+#if defined(SPIN_GENERATED_INNER) && defined(SPIN_GENERATED_OUTER)
+    return backend==Backend::Avx512 && k>=524288 && k<=2097152 &&
+           valid_message_size(Parameters::PacketRs8T64,k);
+#else
+    (void)k;(void)backend;
+    return false;
+#endif
+}
 struct PreparedState {
+    std::uint64_t revision=0;
     CodeSpec spec;
     SetupOptions setup;
     ExecutionOptions execution;
     std::optional<Code> full;
     std::optional<TurboBank> turbo;
+    bool canStream() const noexcept {
+#if defined(SPIN_GENERATED_INNER) && defined(SPIN_GENERATED_OUTER)
+        if(turbo) return turbo->live.certified22Plan->bankedStores;
+        return fullStreamSupported(spec.message_size,full->backend());
+#else
+        return false;
+#endif
+    }
     PreparedState(CodeSpec s,SetupOptions o,ExecutionOptions e):spec(s),setup(o),execution(e) {
         if(!valid_message_size(s.parameters,s.message_size))throw std::invalid_argument("SPIN invalid prepared geometry");
         if(o.mode==SetupMode::Full)full.emplace(s,e);
@@ -113,17 +149,34 @@ struct PreparedState {
         } else throw std::invalid_argument("SPIN unknown setup mode");
     }
 };
+constexpr std::size_t carryBytes=6*64,streamBytes=carryBytes+1024;
 struct PreparedScratch {
+    bool streaming=false;
     std::shared_ptr<PreparedState> owner;
     Width width;
     std::optional<spin::Workspace> full;
+    // Banked owns the route buffer here. Full borrows it from the bound
+    // workspace and needs only the aligned carry and partial epoch.
     std::optional<Buffer> turbo;
+    StreamAccess streamAccess() {
+        if(full) return StreamAccess::from(*full);
+        return {owner->turbo->live,turbo->bytes().data()};
+    }
+    std::byte* carry() {
+        auto bytes=turbo->bytes();
+        return bytes.data()+bytes.size()-streamBytes;
+    }
     PreparedScratch(std::shared_ptr<PreparedState> s,Width w,MemoryPolicy policy)
         :owner(std::move(s)),width(w) {
         (void)resolveMemoryPolicy(0,policy);
-        if(owner->full)full.emplace(owner->full->make_workspace(w,policy));
+        if(owner->full) {
+            full.emplace(owner->full->make_workspace(w,policy));
+            if(owner->canStream()) turbo.emplace(streamBytes,MemoryPolicy::Normal);
+        }
         else {
-            turbo.emplace(owner->turbo->live.scratchBlocks()*sizeof(storage::block),policy);
+            const auto& plan=owner->turbo->live;
+            const auto extra=plan.certified22Plan->bankedStores?streamBytes:0;
+            turbo.emplace(plan.scratchBlocks()*sizeof(storage::block)+extra,policy);
             if(resolveMemoryPolicy(turbo->bytes().size(),policy)==MemoryPolicy::Normal)
                 kernel::workspace_routing::adviseOwned(turbo->bytes().data(),turbo->allocation_bytes());
         }
@@ -149,6 +202,16 @@ PreparedEncoder::PreparedEncoder(CodeSpec s,SetupOptions o,ExecutionOptions e)
 PreparedEncoder::~PreparedEncoder()=default;
 PreparedEncoder::PreparedEncoder(PreparedEncoder&&) noexcept=default;
 PreparedEncoder& PreparedEncoder::operator=(PreparedEncoder&&) noexcept=default;
+void PreparedEncoder::setBankedScratchPolicy(BankedScratchPolicy policy) {
+    detail::checkedPreparedState(state_);
+    if(!state_->turbo)
+        throw std::invalid_argument("SPIN banked scratch policy requires BankedHeuristic setup");
+    if(policy!=BankedScratchPolicy::Automatic && policy!=BankedScratchPolicy::Streaming)
+        throw std::invalid_argument("SPIN invalid banked scratch policy");
+    state_->turbo->scratchPolicy=policy;
+    ++state_->revision;
+    state_->turbo->updateStores();
+}
 void PreparedEncoder::setCodeSeed(CodeSeed seed) {
     detail::checkedPreparedState(state_);
     if(seed==CodeSeed{state_->spec.route_seed,state_->spec.inner_seed})return;
@@ -159,6 +222,7 @@ void PreparedEncoder::setCodeSeed(CodeSeed seed) {
         state_->full=Code(spec,state_->execution);
     }
     state_->spec.route_seed=seed.route;state_->spec.inner_seed=seed.inner;
+    ++state_->revision;
 }
 CodeSpec PreparedEncoder::specification() const noexcept{return state_?state_->spec:CodeSpec{0};}
 SetupOptions PreparedEncoder::setup_options() const noexcept{return state_?state_->setup:SetupOptions{};}
@@ -193,7 +257,8 @@ PreparedEncoder::Workspace::Workspace(Workspace&&) noexcept=default;
 PreparedEncoder::Workspace& PreparedEncoder::Workspace::operator=(Workspace&&) noexcept=default;
 std::size_t PreparedEncoder::Workspace::bytes() const noexcept {
     if(!scratch_)return 0;
-    return scratch_->turbo?scratch_->turbo->allocation_bytes():scratch_->full->bytes();
+    return (scratch_->turbo?scratch_->turbo->allocation_bytes():0)+
+           (scratch_->full?scratch_->full->bytes():0);
 }
 Width PreparedEncoder::Workspace::width() const noexcept {
     return scratch_?scratch_->width:Width::Bits128;
@@ -216,10 +281,112 @@ Buffer PreparedEncoder::make_buffer(Width width,MemoryPolicy policy) const {
 }
 void PreparedEncoder::prepare_workspace(Workspace& w) const {
     detail::checkedPreparedState(state_);
-    if(!w.scratch_ || w.scratch_->owner!=state_ || w.scratch_->width!=Width::Bits128)
+    if(!w.scratch_ || w.scratch_->streaming || w.scratch_->owner!=state_ || w.scratch_->width!=Width::Bits128)
         throw std::invalid_argument("SPIN prepared workspace mismatch");
     if(state_->full)state_->full->prepare_workspace(*w.scratch_->full);
 }
+#if defined(SPIN_GENERATED_INNER) && defined(SPIN_GENERATED_OUTER)
+namespace {
+using Record=detail::storage::block;
+extern "C" {
+using FeedKernel=void(const Record*,const std::uint64_t*,std::size_t,Record*,
+                      const std::uint32_t*,unsigned char*);
+FeedKernel spin_reverse_feedcached,spin_reverse_feedstream;
+void spin_transpose_outer_tile(const Record*,Record*,const std::array<std::uint8_t,9>*,std::size_t);
+}
+}
+#endif
+
+bool PreparedEncoder::supports_full_stream(std::size_t k) noexcept {
+    return detail::fullStreamSupported(k,detail::selectTurboBackend(Backend::Automatic));
+}
+bool PreparedEncoder::supports_reverse_stream() const noexcept {
+    return state_ && state_->canStream();
+}
+PreparedEncoder::ReverseStream PreparedEncoder::reverse_stream(Workspace& w) const {
+    if(!supports_reverse_stream()) throw std::invalid_argument("SPIN reverse stream unavailable");
+    prepare_workspace(w);
+    return ReverseStream(*w.scratch_);
+}
+PreparedEncoder::ReverseStream::ReverseStream(detail::PreparedScratch& s)
+    :scratch_(&s),left_(s.owner->spec.message_size/32),revision_(s.owner->revision) {
+    s.streaming=true;
+    std::memset(s.carry(),0,detail::carryBytes);
+}
+PreparedEncoder::ReverseStream::~ReverseStream() { scratch_->streaming=false; }
+
+void PreparedEncoder::ReverseStream::push_bytes(std::span<const std::byte> input) {
+#if defined(SPIN_GENERATED_INNER) && defined(SPIN_GENERATED_OUTER)
+    if(finished_ || revision_!=scratch_->owner->revision)
+        throw std::logic_error("SPIN reverse stream is closed or its plan changed");
+    if(input.size()>left_*1024-pending_) throw std::invalid_argument("SPIN excess stream input");
+    if(input.empty()) return;
+    const auto view=scratch_->streamAccess();
+    const auto& p=*view.plan.certified22Plan;
+    auto* carry=scratch_->carry();
+    auto* partial=carry+detail::carryBytes;
+    // Coefficients and routes walk backward. Each call reads its input
+    // forward, and saves the six carry registers in aligned workspace storage.
+    auto feed=[&](const std::byte* data,std::size_t epochs) {
+        while(epochs) {
+            // Full uses the same 22 MiB cached prefix as spin_reverse_split.
+            constexpr std::size_t prefix=22*1024;
+            const auto total=p.n/64;
+            const auto split=total>prefix?total-prefix:0;
+            const auto stop=p.bankedStores?total*region_/64:(left_>split?split:0);
+            const auto n=std::min(epochs,left_-stop);
+            const bool cached=p.bankedStores?((p.cachedRegions>>region_)&1):left_>split;
+            auto kernel=cached ? spin_reverse_feedcached : spin_reverse_feedstream;
+            kernel(reinterpret_cast<const Record*>(data),p.updates.data()+9*(left_-1),n,
+                   reinterpret_cast<Record*>(view.work),p.routeBytes.data()+16*(left_-1),
+                   reinterpret_cast<unsigned char*>(carry));
+            data+=1024*n;
+            epochs-=n;
+            left_-=n;
+            if(left_==stop && region_) --region_;
+        }
+    };
+    if(pending_) {
+        const auto take=std::min(1024-pending_,input.size());
+        std::memcpy(partial+pending_,input.data(),take);
+        input=input.subspan(take);
+        pending_+=take;
+        if(pending_!=1024) return;
+        feed(partial,1);
+        pending_=0;
+    }
+    const auto epochs=input.size()/1024;
+    feed(input.data(),epochs);
+    pending_=input.size()%1024;
+    if(pending_) std::memcpy(partial,input.data()+epochs*1024,pending_);
+    // The caller can suspend and resume on another core between pushes.
+    _mm_sfence();
+#else
+    (void)input;
+    throw std::logic_error("SPIN reverse stream unavailable");
+#endif
+}
+std::size_t PreparedEncoder::ReverseStream::start_output(std::size_t count) {
+    if(finished_ || left_ || revision_!=scratch_->owner->revision)
+        throw std::logic_error("SPIN incomplete or stale reverse stream");
+    if(!count || count%128) throw std::invalid_argument("SPIN output tile must contain whole 128-block groups");
+    finished_=true;
+    return scratch_->owner->spec.message_size;
+}
+void PreparedEncoder::ReverseStream::output(std::size_t first,void* out,std::size_t n) {
+#if defined(SPIN_GENERATED_INNER) && defined(SPIN_GENERATED_OUTER)
+    if(revision_!=scratch_->owner->revision) throw std::logic_error("SPIN plan changed during consumption");
+    const auto view=scratch_->streamAccess();
+    const auto& plan=view.plan;
+    const auto group=first/128;
+    const auto* in=reinterpret_cast<const Record*>(view.work);
+    spin_transpose_outer_tile(in+group*detail::rs8::groupStride,static_cast<Record*>(out),
+                              plan.field.data()+8*group,n/128);
+#else
+    (void)first;(void)out;(void)n;
+#endif
+}
+
 static void turboTranspose(const detail::TurboBank& t,const std::byte* in,std::byte* out,detail::PreparedScratch& s) {
     detail::turboTranspose(t.kernel,reinterpret_cast<const detail::storage::block*>(in),
         reinterpret_cast<detail::storage::block*>(out),
@@ -233,7 +400,7 @@ void PreparedEncoder::transpose_bytes(std::span<const std::byte> in,std::span<st
     detail::checkedPreparedState(state_);
     if(overlaps(in.data(),in.size(),out.data(),out.size()))
         throw std::invalid_argument("SPIN buffers overlap; use transpose_inplace");
-    if(!w.scratch_ || w.scratch_->owner!=state_ || w.scratch_->width!=Width::Bits128)
+    if(!w.scratch_ || w.scratch_->streaming || w.scratch_->owner!=state_ || w.scratch_->width!=Width::Bits128)
         throw std::invalid_argument("SPIN prepared workspace mismatch");
     if(in.size()!=code_size()*16 || out.size()!=message_size()*16 || !in.data() || !out.data() ||
        reinterpret_cast<std::uintptr_t>(in.data())%16 || reinterpret_cast<std::uintptr_t>(out.data())%16)
@@ -274,7 +441,7 @@ void PreparedEncoder::transpose_bits(std::span<const std::uint64_t> in,std::span
 }
 void PreparedEncoder::transpose_inplace_bytes(std::span<std::byte> buf,Workspace& w) const {
     detail::checkedPreparedState(state_);
-    if(!w.scratch_ || w.scratch_->owner!=state_ || w.scratch_->width!=Width::Bits128)
+    if(!w.scratch_ || w.scratch_->streaming || w.scratch_->owner!=state_ || w.scratch_->width!=Width::Bits128)
         throw std::invalid_argument("SPIN prepared workspace mismatch");
     if(buf.size()!=code_size()*16 || !buf.data() || reinterpret_cast<std::uintptr_t>(buf.data())%16)
         throw std::invalid_argument("SPIN prepared buffer geometry or alignment mismatch");

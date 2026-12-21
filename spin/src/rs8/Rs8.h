@@ -26,6 +26,8 @@ struct Plan {
     std::vector<std::uint32_t> scalars;
     // GFNI matrices of the nine adjoint tower byte multiplications per column.
     std::vector<std::array<std::uint64_t,9>> adjoint;
+    // Byte destination in the output for each outer packet.
+    std::vector<std::uint32_t> scatterBytes;
     std::size_t scratchBlocks() const noexcept { return groups * groupStride; }
     std::size_t setupBytes() const noexcept;
 };
@@ -39,7 +41,7 @@ void forwardScalar(const Block*, Block*, Block* scratch, const Plan&, unsigned l
 void transposeFast(const Block*, Block*, Block* scratch, const Plan&);
 // AVX-512 forward: same lanes/scratch contract as forwardScalar. Streaming
 // output stores are used only when requested and output is 64-byte aligned.
-void forwardFast(const Block*, Block*, Block* scratch, const Plan&, unsigned lanes, bool stream);
+void forwardFast(const Block*, Block*, Block* scratch, const Plan&, unsigned lanes, bool stream, bool fresh=false, bool reused=false);
 void outerForwardFast(const Block*, Block* scratch, const Plan&, unsigned lanes);
 // Portable kernels (Portable.cpp; plain C++, any 64-bit CPU): same contracts
 // as the scalar entry points.

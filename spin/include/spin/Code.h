@@ -21,7 +21,9 @@ enum class MemoryPolicy { Normal, PreferHugePages, Automatic };
 // Forward output stores only; does not change the code or its descriptor.
 // Streaming prefers non-temporal stores, with cached fallback where the backend
 // or output alignment requires it. Cached uses ordinary stores for immediate reuse.
-enum class OutputStores { Streaming, Cached };
+// Fresh hints that the destination is unlikely to be in cache. Backends
+// without a dedicated fresh-output path handle it like Streaming.
+enum class OutputStores { Streaming, Cached, Fresh };
 struct CodeSpec {
     std::size_t message_size;
     Parameters parameters=Parameters::PacketRs8T64;
@@ -45,7 +47,7 @@ Capabilities capabilities() noexcept;
 std::size_t message_alignment(Parameters);
 bool valid_message_size(Parameters, std::size_t) noexcept;
 
-namespace detail { struct Plan; struct Scratch; struct BitScratch; struct BufferAllocation; }
+namespace detail { struct Plan; struct Scratch; struct BitScratch; struct BufferAllocation; struct StreamAccess; }
 class Code;
 
 // Optional zero-initialized owned storage, independent of the selected family.
@@ -81,6 +83,7 @@ public:
     Width width() const noexcept;
 private:
     friend class Code;
+    friend struct detail::StreamAccess;
     Workspace(std::shared_ptr<const detail::Plan>, Width, MemoryPolicy);
     std::unique_ptr<detail::Scratch> scratch_;
 };

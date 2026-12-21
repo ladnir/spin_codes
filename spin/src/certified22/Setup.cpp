@@ -124,7 +124,7 @@ Plan::Plan(std::size_t size,std::uint64_t routeSeed,std::uint64_t innerSeed,Setu
     n=2*size;
     groups=size/128;
 #if SPIN_AVX512
-    const bool packet512=path==SetupPath::Automatic && cpu_packet512();
+    const bool packet512=(path==SetupPath::Automatic || path==SetupPath::Direct512) && cpu_packet512();
 #else
     const bool packet512=false;
 #endif
@@ -138,6 +138,9 @@ Plan::Plan(std::size_t size,std::uint64_t routeSeed,std::uint64_t innerSeed,Setu
     { Words words(routeSeed); prepareRoute(*this,words); }
     if(packet512) {
 #if SPIN_AVX512
+#if defined(SPIN_GENERATED_INNER)
+        directForward=path==SetupPath::Direct512;
+#endif
         prepareInnerFast(*this,innerSeed);
 #endif
     } else if(avx2) {

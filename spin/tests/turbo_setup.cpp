@@ -17,6 +17,25 @@ template<class A,class B> void same(const A& a,const B& b,const char* what,std::
         throw std::runtime_error(what);
     }
 }
+#if defined(SPIN_GENERATED_INNER)
+void checkDirect(std::size_t k) {
+    using namespace certified22;
+    const Plan canonical(k,113,271);
+    const Plan direct(k,113,271,SetupPath::Direct512);
+    if(canonical.directForward || !direct.directForward ||
+       canonical.setupBytes()!=direct.setupBytes())
+        throw std::runtime_error("direct setup layout or size");
+    same(canonical.updates,direct.updates,"transpose updates",k);
+    auto expected=canonical.forwardUpdates;
+    for(std::size_t i=0; i<expected.size(); ++i) {
+        const auto x=expected[i];
+        std::uint64_t y=0;
+        for(unsigned b=0; b<64; ++b) y|=((x>>b)&1ULL)<<(b^7);
+        expected[i]=y;
+    }
+    same(direct.forwardUpdates,expected,"direct forward updates",k);
+}
+#endif
 void check(std::size_t k,std::uint64_t route,std::uint64_t inner,certified22::SetupPath path) {
     const rs8::Plan fast(k,route,inner,path),scalar(k,route,inner,certified22::SetupPath::Scalar);
     const auto& f=*fast.certified22Plan;
@@ -49,6 +68,10 @@ int main() {
         for(auto path:paths)
             for(std::size_t k:{std::size_t{128},std::size_t{384},std::size_t{1}<<14,std::size_t{65664},std::size_t{1}<<18})
                 for(std::uint64_t seed:{1ULL,0x9e3779b97f4a7c15ULL,~0ULL}) check(k,seed,seed*3+7,path);
+#if defined(SPIN_GENERATED_INNER)
+        if(cpu_packet512())
+            for(auto k:{128U,262144U,262272U,1048576U,1048704U,1572992U}) checkDirect(k);
+#endif
         std::cout<<"setup: "<<names<<" and scalar Turbo setup tables identical\n";
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

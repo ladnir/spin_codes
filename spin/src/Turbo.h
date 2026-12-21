@@ -4,6 +4,12 @@
 #include "rs8/Bits.h"
 
 namespace spin::detail {
+// Borrow the workspace's bound plan and route buffer together after rebinding.
+struct StreamAccess {
+    const rs8::Plan& plan;
+    std::byte* work;
+    static StreamAccess from(Workspace&);
+};
 // Resolves a requested backend for this CPU and build; throws if unavailable.
 Backend selectTurboBackend(Backend requested);
 // Setup path that produces the selected backend's tables (all bit-identical).

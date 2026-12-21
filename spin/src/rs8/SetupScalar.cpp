@@ -132,11 +132,25 @@ Plan::Plan(std::size_t size,std::uint64_t routeSeed,std::uint64_t innerSeed,cert
     // certifies at K = 2^14..2^26 (paired-s15 was only numerically checked at K16).
     certified22Plan.emplace(k,routeSeed,innerSeed,path);
     prepareOuter(*this,routeSeed);
+    bool needScatter = k>262144;
+#if defined(SPIN_GENERATED_OUTER)
+    // The generated cached scatter also uses the inverse route at small K.
+    needScatter |= path==certified22::SetupPath::Direct512;
+#endif
+    if(needScatter) {
+        scatterBytes.resize(n/4);
+        const auto& route=certified22Plan->route;
+        for(std::size_t i=0;i<n/4;++i) {
+            const auto offset=route[i];
+            // Strip the padding cache line after each group of 64 packets.
+            scatterBytes[64*(offset/groupStride)+(offset%groupStride)/4]=std::uint32_t(64*i);
+        }
+    }
 }
 
 std::size_t Plan::setupBytes() const noexcept {
     const auto innerBytes=certified22Plan->setupBytes();
-    return innerBytes+field.capacity()*sizeof(field[0])
+    return innerBytes+scatterBytes.capacity()*sizeof(scatterBytes[0])+field.capacity()*sizeof(field[0])
         +scalars.capacity()*sizeof(scalars[0])
         +adjoint.capacity()*sizeof(adjoint[0]);
 }
