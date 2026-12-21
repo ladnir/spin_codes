@@ -8,9 +8,27 @@ transposed and forward tables, including the external rows against the
 stage, throughput, per-party and transmission tables. It does not run a
 benchmark, validate the original measurements or replay a distance proof.
 
+## Measurements after the manuscript freeze
+
+The manuscript tables still describe the frozen build below. Two later runs on Peach supply the following updates.
+
+| Workload | Frozen build | Follow-up |
+| --- | ---: | ---: |
+| Regular Silent OT sender alone, 2¹⁸ OTs | 1.315 ms | 1.299 ms |
+| Regular Silent OT sender alone, 2²⁰ OTs | 6.881 ms | 6.655 ms |
+| Regular Silent OT receiver with both parties resident, 2²⁰ OTs | 9.239 ms | 7.210 ms |
+| Commitment and opening, 512 MiB square | 383.38 ms | 267.66 ms |
+| Commitment and opening, 512 MiB longer rows | 387.95 ms | 268.35 ms |
+
+The [Silent OT measurements](data/libote_turbo_ot_pr_20261221.json) use [libOTe ee95bcf9](https://github.com/osu-crypto/libOTe/commit/ee95bcf978b448945b9d9634f9b3b5f42dd90ead), its unmodified cryptoTools submodule and [SPIN 95041074](https://github.com/ladnir/spin_codes/commit/950410742be39fb7b59d20bf009dc9f345b833f6). The benchmark uses the standard Silent OT interface. The binary triple and OLE sessions have different outputs and timing boundaries. Use the `ots` loop in [measure.sh](bench/measure.sh) with the new frontend. All four digests matched. Each of 30 configurations ran in three serial processes with five warmups and 101 measured batches. Every paired batch passed verification. The off-host archive includes sources, dependencies, generated code, build and machine settings, executables, raw samples and checksums. Rebuild machine-specific paths and regenerate test inputs from the harness seeds. The run did not remeasure transmission bytes.
+
+The [PCS measurements](data/turbo_pcs_stream_20261221.json) recover the complete table fields from the [streaming inner kernel study](bench/consumers/STREAM.md). Each shape has two processes with seven verified proofs each. The one-lane adapter uses the Fresh output policy. This run predates the final SPIN commit. Both proof sizes and checksums match the earlier runs. Flock uses a separate two-lane integration, so these timings cannot update the Flock ratios.
+
+Before replacing the manuscript tables, rerun the standalone encoder and the two proof applications at the final pin. Recheck OT transmission counts and keep the independent comparison rows fixed. The paper's single-snapshot claim requires matching builds for all SPIN rows.
+
 ## December 21 frozen build
 
-All current SPIN timings use the same source snapshot on Peach, a Ryzen 9 7950X with CPU 15 pinned at a requested 4.5 GHz, userspace governor and boost disabled. The archive SHA-256 is `229b1c782a58df8597908cd37a2c22427b83f535311373aade0471daa0cc5aa4`. Its SPIN files match the working tree used for these measurements. This is a snapshot identifier, independent of the package version. The new default for generated AVX2 + GFNI is present, but these timings use the generated AVX-512 backend. We waited for builds and tests to finish before starting the serial timings.
+The manuscript's SPIN timings use the same source snapshot on Peach, a Ryzen 9 7950X with CPU 15 pinned at a requested 4.5 GHz, userspace governor and boost disabled. The archive SHA-256 is `229b1c782a58df8597908cd37a2c22427b83f535311373aade0471daa0cc5aa4`. This is a snapshot identifier, independent of the package version. The new default for generated AVX2 + GFNI is present, but these timings use the generated AVX-512 backend. We waited for builds and tests to finish before starting the serial timings.
 
 The [campaign driver](bench/measure.sh) records the exact commands and order of the three passes. It expects the campaign build tree, test logs and build status files. The five locks and affinity setting keep benchmarks serial. For independent runs on another host use its commands with the corresponding local paths and an idle core. The table checks use the compact data below.
 

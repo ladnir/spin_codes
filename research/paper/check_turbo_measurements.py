@@ -137,6 +137,39 @@ def check_ot():
                            for c in configs], (label, phase, row)
 
 
+def check_followups():
+    """Keep measurements made after the freeze separate from the manuscript tables."""
+    def receipt(name):
+        return json.loads((DATA / (name + "_20261221.json")).read_text(encoding="utf-8"))
+
+    old = receipt("libote_turbo_ot")
+    new = receipt("libote_turbo_ot_pr")
+    assert new["check_digests"] == old["check_digests"]
+    assert new["results"].keys() == old["results"].keys()
+    for key, record in new["results"].items():
+        samples = record["process_totals_ms"]
+        assert len(samples) == 3 and record["K"] == old["results"][key]["K"]
+        assert median(samples) == record["median_of_process_medians"]["total_ms"]
+
+    followup = receipt("turbo_pcs_stream")
+    summary = receipt("turbo_stream")["pcs"]
+    original = receipt("turbo_applications")["pcs"]
+    assert followup["pcs"].keys() == original.keys()
+    for key, record in followup["pcs"].items():
+        source = summary[record["case"]]["stream_inner"]
+        assert record["proof_bytes"] == original[key]["proof_bytes"] == source["proof_bytes"]
+        assert record["checksum"] == source["checksum"]
+        samples = followup["samples"][key]
+        assert samples["elapsed_ns"] == source["elapsed_ns"]
+        assert samples["encoding_ns"] == source["encoding_ns"]
+        for field, values in samples.items():
+            assert len(values) == record["samples"] == source["verified"] == 14
+            name = "total" if field == "elapsed_ns" else field.removesuffix("_ns")
+            assert median(values) / 1e6 == record[name + "_ms"]
+        assert samples["elapsed_ns"] == [a + b for a, b in
+            zip(samples["commit_ns"], samples["open_ns"], strict=True)]
+
+
 def check_snapshot():
     def receipt(name):
         return json.loads((DATA / (name + "_20261221.json")).read_text(encoding="utf-8"))
@@ -159,6 +192,7 @@ def check_snapshot():
 
 if __name__ == "__main__":
     check_snapshot()
+    check_followups()
     check_encoders()
     check_ot()
     print("Turbo, Reed--Solomon and Silent OT tables agree with the saved measurements.")
