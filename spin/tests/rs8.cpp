@@ -11,6 +11,7 @@
 #include <new>
 #include <span>
 #include <utility>
+#include <vector>
 #ifdef _MSC_VER
 #include <malloc.h>
 #endif
@@ -174,6 +175,30 @@ void metadata() {
         catch(const std::runtime_error&){failed=true;}require(failed,"unavailable ISA accepted");
     }
 }
+#if defined(SPIN_GENERATED_OUTER) || defined(SPIN_GENERATED_GFNI)
+// Compare all four generated store policies against the scalar map. In
+// particular this catches bad GFNI memory displacements in older assemblers.
+void generatedScatterCase(std::size_t k,spin::Backend backend=spin::Backend::Automatic) {
+    spin::Code code({k,family,17,43},{backend});
+    if(backend==spin::Backend::Automatic && code.backend()!=spin::Backend::Avx512)return;
+    context={"generated scatter",k,17,43};
+    spin::Buffer input(k*16),expected(k*32),output(k*32);
+    fill(input.bytes(),1949);
+    {
+        spin::Code scalar(code.specification(),{spin::Backend::Reference});
+        auto work=scalar.make_workspace();
+        scalar.forward_bytes(input.bytes(),expected.bytes(),work);
+    }
+    auto work=code.make_workspace();
+    // Repeat on the same destination to exercise the split scatter at large K.
+    for(auto stores:{spin::OutputStores::Streaming,spin::OutputStores::Streaming,spin::OutputStores::Fresh,spin::OutputStores::Cached}) {
+        std::fill(output.bytes().begin(),output.bytes().end(),std::byte{0xa5});
+        noAlloc([&]{code.forward_bytes(input.bytes(),output.bytes(),work,stores);});
+        compare(output.bytes(),expected.bytes(),"generated forward mismatch");
+    }
+}
+#endif
+
 void transposeCase(std::size_t k,std::uint64_t route,std::uint64_t inner) {
     const auto n=2*k;spin::Code code({k,family,route,inner},{tested}),scalar(code.specification(),{spin::Backend::Reference});
     context={"transpose/adjoint",k,route,inner};auto work=code.make_workspace(),sw=scalar.make_workspace();
@@ -187,11 +212,22 @@ void transposeCase(std::size_t k,std::uint64_t route,std::uint64_t inner) {
         std::memcpy(in.data(),source.bytes().data(),in.size());
         noAlloc([&]{code.transpose_bytes(in,out,work);});compare(out,expected.bytes(),"scalar/automatic transpose mismatch");
         compare(in,source.bytes(),"transpose modified input");guards(input.bytes(),64+offset,n*16);guards(output.bytes(),64+offset,k*16);
+#if defined(SPIN_GENERATED_OUTER)
+        // Select the streaming outer kernel independently of input alignment.
+        if((k==196736 || k==262272 || k==1572864) && offset) {
+            std::fill(output.bytes().begin(),output.bytes().end(),std::byte{0xa5});
+            auto aligned=output.bytes().subspan(64,k*16);
+            noAlloc([&]{code.transpose_bytes(in,aligned,work);});
+            compare(aligned,expected.bytes(),"unaligned source, aligned transpose output");
+            guards(output.bytes(),64,k*16);
+            compare(in,source.bytes(),"aligned transpose output modified input");
+        }
+#endif
         noAlloc([&]{code.transpose_inplace_bytes(in,work);});compare(in.first(k*16),expected.bytes(),"in-place prefix mismatch");
         compare(in.subspan(k*16),source.bytes().subspan(k*16),"in-place suffix changed");guards(input.bytes(),64+offset,n*16);
-        // The first natural size above the streaming threshold tests every
-        // output alignment, including cached fallback for unaligned NT output.
-        if(k>65536 && k!=262272)break;
+        // Exercise every alignment at the cached and streaming boundaries.
+        if(k>65536 && k!=196608 && k!=196736 && k!=262272 &&
+           k!=1048704 && k!=1572864 && k!=1572992 && k!=2097280)break;
     }
     noAlloc([&]{code.forward_bytes(message.bytes(),encoded.bytes(),work);});
     knownAnswer(k,route,inner,encoded.bytes(),expected.bytes());
@@ -227,7 +263,7 @@ void forwardWidths(std::size_t k,spin::Width width) {
         std::memcpy(original.bytes().data(),in.data(),in.size());
         noAlloc([&]{scalar.forward_bytes(in,expected.bytes(),sw);});
         if(pattern==1)require(std::all_of(expected.bytes().begin(),expected.bytes().end(),[](auto b){return b==std::byte{};}),"nonzero image of zero");
-        for(unsigned offset:{0U,16U,32U,48U})for(auto stores:{spin::OutputStores::Streaming,spin::OutputStores::Cached}) {
+        for(unsigned offset:{0U,16U,32U,48U})for(auto stores:{spin::OutputStores::Streaming,spin::OutputStores::Cached,spin::OutputStores::Fresh}) {
             context.offset=offset;std::fill(output.bytes().begin(),output.bytes().end(),std::byte{0xa5});
             auto out=output.bytes().subspan(64+offset,n*bytes);
             noAlloc([&]{code.forward_bytes(in,out,work,stores);});compare(out,expected.bytes(),"forward fallback mismatch");
@@ -278,6 +314,7 @@ void preparedFull() {
     constexpr std::size_t k=384,n=2*k;
     for(auto backend:{spin::Backend::Reference,spin::Backend::Portable,tested}) {
         context={"prepared Full",k,17,43};spin::PreparedEncoder prepared({k,family,17,43},{spin::SetupMode::Full},{backend});
+        rejects([&]{prepared.setBankedScratchPolicy(spin::BankedScratchPolicy::Streaming);});
         auto work=prepared.make_workspace();const auto bytes=work.bytes();
         require(prepared.supports_transpose(),"prepared capabilities");
         rejects([&]{prepared.make_workspace(spin::Width::Bits256);});
@@ -323,18 +360,32 @@ void preparedFull() {
 // allocation-free and seed-sensitive, and that it differs from Full setup.
 void preparedBanked(std::size_t k) {
     const auto n=2*k;context={"prepared banked",k,17,43};
+    require(!spin::PreparedEncoder::supports_full_stream(k+1),"unaligned full stream");
+    if(tested==spin::Backend::Automatic)
+        require(spin::PreparedEncoder::supports_full_stream(k)==
+                spin::PreparedEncoder({k,family,17,43}).supports_reverse_stream(),"stream query mismatch");
     const spin::SetupOptions banked{spin::SetupMode::BankedHeuristic,0x1234567};
     spin::PreparedEncoder portable({k,family,17,43},banked,{spin::Backend::Reference});
     spin::PreparedEncoder automatic({k,family,17,43},banked,{tested});
+    using Policy=spin::BankedScratchPolicy;
+    rejects([&]{automatic.setBankedScratchPolicy(static_cast<Policy>(77));});
     require(automatic.supports_transpose(),"banked capabilities");
     rejects([&]{automatic.make_workspace(spin::Width::Bits256);});
     auto pw=portable.make_workspace(),aw=automatic.make_workspace();const auto bytes=aw.bytes();
+    require(!portable.supports_reverse_stream(),"unexpected reference feed");
+    rejects([&]{portable.reverse_stream(pw);});
+#if defined(SPIN_GENERATED_INNER) && defined(SPIN_GENERATED_OUTER)
+    if(k>=524288 && k<=2097152 && automatic.backend()==spin::Backend::Avx512)
+        require(automatic.supports_reverse_stream(),"missing reverse feed");
+#endif
     spin::Buffer input(n*16),actual(k*16),expected(k*16),first(k*16),inplace(n*16),full(k*16);fill(input.bytes(),913);
     const std::array<spin::CodeSeed,4> seeds{{{17,43},{18,43},{18,44},{17,43}}};
     for(unsigned i=0;i<seeds.size();++i) {
         const auto seed=seeds[i];
         noAlloc([&]{automatic.setCodeSeed(seed);});portable.setCodeSeed(seed);
         portable.transpose_bytes(input.bytes(),expected.bytes(),pw);
+        const auto before=automatic.descriptor();
+        noAlloc([&]{automatic.setBankedScratchPolicy(Policy::Automatic);});
         noAlloc([&]{automatic.transpose_bytes(input.bytes(),actual.bytes(),aw);});
         compare(actual.bytes(),expected.bytes(),"banked fast/scalar live tables disagree");
         require(aw.bytes()==bytes,"banked refresh resized scratch");
@@ -342,15 +393,69 @@ void preparedBanked(std::size_t k) {
         else if(i==3) compare(actual.bytes(),first.bytes(),"banked refresh not deterministic");
         else require(!equal(actual.bytes(),first.bytes()),"banked seed has no effect");
         std::memcpy(inplace.bytes().data(),input.bytes().data(),n*16);
+        noAlloc([&]{automatic.setBankedScratchPolicy(Policy::Streaming);});
+        require(before==automatic.descriptor(),"scratch hint changed descriptor");
         noAlloc([&]{automatic.transpose_inplace_bytes(inplace.bytes(),aw);});
         compare(inplace.bytes().first(k*16),expected.bytes(),"banked in-place prefix");
         compare(inplace.bytes().subspan(k*16),input.bytes().subspan(k*16),"banked in-place suffix");
+        if(automatic.supports_reverse_stream()) {
+            std::vector<Block> reversed(n),tile(128*31);
+            for(std::size_t j=0;j<n;j+=64)
+                std::memcpy(reversed.data()+j,input.bytes().data()+(n-j-64)*16,1024);
+            if(i%2) automatic.setBankedScratchPolicy(Policy::Automatic);
+            const std::span<const Block> src(reversed);
+            const std::span<Block> dst(tile);
+            auto collect=[&](std::size_t off,std::span<const Block> part) {
+                std::memcpy(full.bytes().data()+16*off,part.data(),part.size_bytes());
+            };
+            if(!i) {
+                auto feed=automatic.reverse_stream(aw);
+                rejects([&]{automatic.reverse_stream(aw);});
+                feed.push(src.first(1));
+                rejects([&]{feed.push(src);});
+                bool incomplete=false;
+                try {feed.finish(dst,collect);}catch(const std::logic_error&){incomplete=true;}
+                require(incomplete,"incomplete stream accepted");
+            }
+            noAlloc([&]{
+                auto feed=automatic.reverse_stream(aw);
+                for(std::size_t j=0;j<n;) {
+                    const auto count=std::min(n-j,std::size_t(j==0?1:6720+2*i));
+                    feed.push(src.subspan(j,count));
+                    j+=count;
+                }
+                feed.finish(dst,collect);
+            });
+            compare(full.bytes(),expected.bytes(),"reverse stream vs reference");
+        }
         const auto d=automatic.descriptor();
         require(d[8]==std::byte{8} && d[12]==std::byte{1} && d[40]==std::byte{0x67} && d[48]==std::byte{1},"banked descriptor");
     }
     spin::Code exact({k,family,17,43});auto ew=exact.make_workspace();
     exact.transpose_bytes(input.bytes(),full.bytes(),ew);
     require(!equal(full.bytes(),first.bytes()),"banked aliases Full setup");
+    if(automatic.supports_reverse_stream()) {
+        spin::PreparedEncoder regular({k,family,17,43},{},{tested});
+        require(regular.supports_reverse_stream(),"missing full stream");
+        auto work=regular.make_workspace();
+        std::vector<Block> tile(128*31),reversed(n);
+        for(std::size_t j=0;j<n;j+=64)
+            std::memcpy(reversed.data()+j,input.bytes().data()+(n-j-64)*16,1024);
+        for(auto seed : {spin::CodeSeed{17,43},spin::CodeSeed{19,45}}) {
+            regular.setCodeSeed(seed);
+            noAlloc([&] {
+                auto feed=regular.reverse_stream(work);
+                const std::span<const Block> src(reversed);
+                for(std::size_t j=0;j<n;j+=65539)
+                    feed.push(src.subspan(j,std::min<std::size_t>(65539,n-j)));
+                feed.finish(std::span<Block>(tile),[&](std::size_t off,std::span<const Block> part) {
+                    std::memcpy(actual.bytes().data()+16*off,part.data(),part.size_bytes());
+                });
+            });
+            regular.transpose_bytes(input.bytes(),expected.bytes(),work);
+            compare(actual.bytes(),expected.bytes(),"full stream vs ordinary transpose");
+        }
+    }
     spin::PreparedEncoder otherBank({k,family,17,43},{spin::SetupMode::BankedHeuristic,0x7654321});
     auto ow=otherBank.make_workspace();otherBank.transpose_bytes(input.bytes(),actual.bytes(),ow);
     require(!equal(actual.bytes(),first.bytes()),"bank seed has no effect");
@@ -374,11 +479,30 @@ int main(int argc,char** argv) {try {
                 std::size_t{2176},std::size_t{6144},std::size_t{65408},std::size_t{65536},std::size_t{65664},std::size_t{262016},std::size_t{262144},
                 std::size_t{262272}})transposeCase(k,17,43);
     transposeCase(1048576,41,41);
+#if defined(SPIN_GENERATED_GFNI)
+    if(tested==spin::Backend::Avx2Gfni)
+        for(auto k:{128U,16384U,16512U,262144U,262272U,1048704U}) generatedScatterCase(k,tested);
+#endif
+#if defined(SPIN_GENERATED_INNER)
+    if(tested==spin::Backend::Automatic)
+        for(auto k:{524288U,524416U,786432U,786560U,1048704U,1310720U,1310848U,2097152U,2097280U})transposeCase(k,17,43);
+#endif
+#if defined(SPIN_GENERATED_OUTER)
+    if(tested==spin::Backend::Automatic) {
+        for(auto k:{196608U,196736U,1572864U,1572992U}) transposeCase(k,17,43);
+        // Fresh uses separate routed scratch and output through K=2^18.
+        for(auto k:{128U,65536U,262144U,262272U,1572992U,3145856U}) generatedScatterCase(k);
+    }
+#endif
     transposeCase(2048,1,1);transposeCase(2048,913,1123);
     for(auto k:{std::size_t{128},std::size_t{384},std::size_t{65536},std::size_t{65664}})
         for(auto width:{spin::Width::Bits128,spin::Width::Bits256,spin::Width::Bits512})forwardWidths(k,width);
     ownershipAndSeeds();preparedFull();
     for(auto k:{std::size_t{128},std::size_t{384},std::size_t{65536},std::size_t{65664}})preparedBanked(k);
+#if defined(SPIN_GENERATED_INNER)
+    if(tested==spin::Backend::Automatic && spin::capabilities().avx512)
+        for(auto k:{524288U,1048576U,1048704U,2097152U})preparedBanked(k);
+#endif
     std::cout<<(tested==spin::Backend::Avx2?"rs8 AVX2 ":tested==spin::Backend::Portable?"rs8 portable ":tested==spin::Backend::Neon?"rs8 NEON ":tested==spin::Backend::Avx2Gfni?"rs8 AVX2+GFNI ":"rs8 ")<<"API PASS: natural sizing, scalar/automatic transpose, wide forward lanes, bitwise adjoints, guards, seeds, ownership, refresh, allocation-free encoding\n";
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

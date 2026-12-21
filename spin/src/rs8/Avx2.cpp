@@ -1,14 +1,18 @@
 // AVX2 Turbo (PacketRs8T64) kernels: transpose and forward, no AVX-512 or
 // VBMI, with or without GFNI. Same linear map as the oracle and AVX-512 kernels.
 //
-// Inner: the fixed s22 step circuit is the generic lane-major XOR network of
+// Generated GFNI kernels for 128-bit records evaluate adjacent pairs in
+// one YMM register (PairGfni.h). The general paths below also handle wide
+// records, builds without Python, and CPUs without GFNI.
+//
+// General inner: the fixed s22 step circuit is the generic lane-major XOR network of
 // certified22/StepCircuit.h in the fast basis w = basis*s. The per-epoch GL22
 // update w' = U w + f reads the packed 3x3-block tables prepared at setup
 // (updates for the transpose, forwardUpdates for forward) and applies them by
 // the method of four Russians: six data tables of nibble combinations of w,
 // six lookups per row.
 //
-// Outer: the AVX-512 circuit (rs8/Fast.cpp, rs8/ForwardFast.cpp) on byte
+// General outer: the AVX-512 circuit (rs8/Fast.cpp, rs8/ForwardFast.cpp) on byte
 // planes. Eight 128-bit coordinates are bit-transposed across registers so
 // that each byte holds those eight coordinates of one OT; GF(256) constant and
 // fixed affine byte maps are two nibble lookups (pshufb). Each 256-bit vector
@@ -66,6 +70,8 @@ static SPIN_FORCEINLINE Table parityTable(const NibbleMap&,std::uint64_t matrix)
 using Nibbles=V;
 static SPIN_FORCEINLINE V nibbles(V x) { return x; }
 static SPIN_FORCEINLINE V apply(V x,const Table& t) { return _mm256_gf2p8affine_epi64_epi8(x,t.m,0); }
+struct ByteMul { V m; };
+static SPIN_FORCEINLINE V apply(V x,ByteMul t) { return _mm256_gf2p8mul_epi8(x,t.m); }
 static SPIN_FORCEINLINE V xorN(V a,V b) { return xor2(a,b); }
 
 // Rows r[0..7] (16 bytes per half) to qword columns: c[m] holds columns 2m
@@ -190,8 +196,9 @@ using Coeff=std::array<std::uint8_t,9>;
 // sampled GF(2^32) scalar), flattened.
 // Inputs are nibble-split byte planes (linear combinations are taken on the
 // split nibbles), outputs are whole bytes.
+template<class T>
 static SPIN_FORCEINLINE void flat9(const Nibbles& x0,const Nibbles& x1,const Nibbles& x2,const Nibbles& x3,
-    const Table* c,V& y0,V& y1,V& y2,V& y3) {
+    const T* c,V& y0,V& y1,V& y2,V& y3) {
     const auto x01=xorN(x0,x1),x23=xorN(x2,x3);
     const auto p0=apply(x0,c[0]),p1=apply(x1,c[1]),p2=apply(x01,c[2]);
     const auto q0=apply(x2,c[3]),q1=apply(x3,c[4]),q2=apply(x23,c[5]);
@@ -221,6 +228,37 @@ constexpr unsigned messageBlock(unsigned q,unsigned i,unsigned j) {
     return 16*(2*i+(j>>2))+4*q+(j&3);
 }
 
+template<unsigned Chunks,class P>
+static SPIN_FORCEINLINE void transposeParity(P& p) {
+    const auto t6=parityTable(a6,m6),t8=parityTable(a8,m8);
+    for(unsigned i=0;i<4;++i)
+        for(unsigned m=0;m<Chunks;++m) {
+            auto x0=p.v[4][i][m],x1=p.v[5][i][m],x2=p.v[6][i][m],x3=p.v[7][i][m];
+            x0=xor2(x0,x1);x2=xor2(x2,x3);x0=xor2(x0,x2);x1=xor2(x1,x3);
+            const auto n0=nibbles(x0);
+            const auto u6=apply(n0,t6),u8=apply(n0,t8);
+            auto y0=x0,y1=xor2(x1,u8),y2=xor2(x2,u6);
+            auto y3=xor3(xor3(x3,u6,x0),apply(x1,t6),apply(x2,t8));
+            y0=xor2(y0,y1);y2=xor2(y2,y3);y0=xor2(y0,y2);y1=xor2(y1,y3);
+            p.v[0][i][m]=xor2(p.v[0][i][m],y0);p.v[1][i][m]=xor2(p.v[1][i][m],y1);
+            p.v[2][i][m]=xor2(p.v[2][i][m],y2);p.v[3][i][m]=xor2(p.v[3][i][m],y3);
+        }
+}
+template<unsigned Chunks,class P>
+static SPIN_FORCEINLINE void forwardParity(P& p) {
+    const auto t6=parityTable(a6t,transposeAffine(m6)),t8=parityTable(a8t,transposeAffine(m8));
+    for(unsigned i=0;i<4;++i)
+        for(unsigned m=0;m<Chunks;++m) {
+            auto y0=p.v[0][i][m],y1=p.v[1][i][m],y2=p.v[2][i][m],y3=p.v[3][i][m];
+            y3=xor2(y3,y1);y2=xor2(y2,y0);y3=xor2(y3,y2);y1=xor2(y1,y0);
+            const auto n3=nibbles(y3);
+            auto x0=xor3(xor3(y0,y3,apply(y1,t8)),apply(y2,t6),apply(n3,t6));
+            auto x1=xor2(y1,apply(n3,t6)),x2=xor2(y2,apply(n3,t8)),x3=y3;
+            x3=xor2(x3,x1);x2=xor2(x2,x0);x3=xor2(x3,x2);x1=xor2(x1,x0);
+            p.v[4][i][m]=x0;p.v[5][i][m]=x1;p.v[6][i][m]=x2;p.v[7][i][m]=x3;
+        }
+}
+
 // Transpose outer of one group per half: in(k) loads scratch coordinate k
 // (0..255) of both jobs, out(k,v) stores message block k (0..127).
 template<class In,class Out>
@@ -238,19 +276,7 @@ static SPIN_FORCEINLINE void outerTranspose(In in,Out out,const Coeff* ca,const 
         for(unsigned m=0;m<8;++m)
             flat9(n[0][m],n[1][m],n[2][m],n[3][m],t,p.v[s][0][m],p.v[s][1][m],p.v[s][2][m],p.v[s][3][m]);
     }
-    const auto t6=parityTable(a6,m6),t8=parityTable(a8,m8);
-    for(unsigned i=0;i<4;++i)
-        for(unsigned m=0;m<8;++m) {
-            auto x0=p.v[4][i][m],x1=p.v[5][i][m],x2=p.v[6][i][m],x3=p.v[7][i][m];
-            x0=xor2(x0,x1);x2=xor2(x2,x3);x0=xor2(x0,x2);x1=xor2(x1,x3);
-            const auto n0=nibbles(x0);
-            const auto u6=apply(n0,t6),u8=apply(n0,t8);
-            auto y0=x0,y1=xor2(x1,u8),y2=xor2(x2,u6);
-            auto y3=xor3(xor3(x3,u6,x0),apply(x1,t6),apply(x2,t8));
-            y0=xor2(y0,y1);y2=xor2(y2,y3);y0=xor2(y0,y2);y1=xor2(y1,y3);
-            p.v[0][i][m]=xor2(p.v[0][i][m],y0);p.v[1][i][m]=xor2(p.v[1][i][m],y1);
-            p.v[2][i][m]=xor2(p.v[2][i][m],y2);p.v[3][i][m]=xor2(p.v[3][i][m],y3);
-        }
+    transposeParity<8>(p);
     for(unsigned q=0;q<4;++q)
         for(unsigned i=0;i<4;++i) {
             V b[8];
@@ -269,17 +295,7 @@ static SPIN_FORCEINLINE void outerForward(In in,Out out,const Coeff* ca,const Co
             for(unsigned j=0;j<8;++j) b[j]=in(messageBlock(q,i,j));
             toPlanes(b,p.v[q][i]);
         }
-    const auto t6=parityTable(a6t,transposeAffine(m6)),t8=parityTable(a8t,transposeAffine(m8));
-    for(unsigned i=0;i<4;++i)
-        for(unsigned m=0;m<8;++m) {
-            auto y0=p.v[0][i][m],y1=p.v[1][i][m],y2=p.v[2][i][m],y3=p.v[3][i][m];
-            y3=xor2(y3,y1);y2=xor2(y2,y0);y3=xor2(y3,y2);y1=xor2(y1,y0);
-            const auto n3=nibbles(y3);
-            auto x0=xor3(xor3(y0,y3,apply(y1,t8)),apply(y2,t6),apply(n3,t6));
-            auto x1=xor2(y1,apply(n3,t6)),x2=xor2(y2,apply(n3,t8)),x3=y3;
-            x3=xor2(x3,x1);x2=xor2(x2,x0);x3=xor2(x3,x2);x1=xor2(x1,x0);
-            p.v[4][i][m]=x0;p.v[5][i][m]=x1;p.v[6][i][m]=x2;p.v[7][i][m]=x3;
-        }
+    forwardParity<8>(p);
     for(unsigned s=0;s<8;++s) {
         Table t[9];
         coefficients<true>(ca[s],cb[s],t);
@@ -523,6 +539,12 @@ static SPIN_FORCEINLINE void update(W* w,const W* f,const std::uint64_t* packed)
     }
 }
 
+#if SPIN_RS8_GFNI && defined(SPIN_GENERATED_GFNI)
+template<unsigned L>
+static SPIN_FORCEINLINE void prefetchEpoch(const std::byte*,std::size_t,const std::uint32_t*);
+#include "PairGfni.h"
+#endif
+
 // Transpose inner: epochs run backwards, input is read sequentially and every
 // four-coordinate packet is scattered to its routed scratch offset.
 // Streaming stores write each 64-byte packet completely, four in a row.
@@ -586,8 +608,13 @@ SPIN_UNROLL8
 // Large scratch is written with streaming stores, as in the AVX-512 reverse
 // route above K18; routing completes before the outer reads the scratch.
 static void reverseInner(const Block* input,Block* scratch,const certified22::Plan& plan) {
+#if SPIN_RS8_GFNI && defined(SPIN_GENERATED_GFNI)
+    if(plan.k>262144) pairInner<true,true>(input,scratch,plan);
+    else pairInner<true,false>(input,scratch,plan);
+#else
     if(plan.k>262144) { reverseInner<true>(input,scratch,plan); _mm_sfence(); }
     else reverseInner<false>(input,scratch,plan);
+#endif
 }
 
 // Forward inner: lane-major, one vector holds one step coordinate of every
@@ -702,6 +729,13 @@ SPIN_UNROLL8
 // records (forward_bytes guarantees 16).
 static void forwardInnerDispatch(const Block* scratch,Block* output,const certified22::Plan& plan,
     unsigned lanes,bool stream,std::size_t plane) {
+#if SPIN_RS8_GFNI && defined(SPIN_GENERATED_GFNI)
+    if(lanes==1) {
+        if(stream && plan.k>16384 && !(reinterpret_cast<std::uintptr_t>(output)&31U)) pairInner<false,true>(scratch,output,plan);
+        else pairInner<false,false>(scratch,output,plan);
+        return;
+    }
+#endif
     if(stream && (lanes==1 || !(reinterpret_cast<std::uintptr_t>(output)&31U))) {
         if(lanes==1) forwardInner<1,true>(scratch,output,plan,plane);
         else if(lanes==2) forwardInner<2,true>(scratch,output,plan,plane);
@@ -715,18 +749,37 @@ static void forwardInnerDispatch(const Block* scratch,Block* output,const certif
 }
 void SPIN_RS8_AVX2_NAME(transpose)(const Block* input,Block* output,Block* scratch,const Plan& plan) {
     reverseInner(input,scratch,*plan.certified22Plan);
-    transposeOuter(scratch,output,plan);
+    SPIN_RS8_AVX2_NAME(outer)(scratch,output,plan);
 }
 void SPIN_RS8_AVX2_NAME(forward)(const Block* input,Block* output,Block* scratch,const Plan& plan,unsigned lanes,bool stream) {
-    forwardOuter(input,scratch,plan,lanes);
+#if SPIN_RS8_GFNI && defined(SPIN_GENERATED_GFNI)
+    if(lanes==1 && stream && !plan.scatterBytes.empty() && input!=output && !(reinterpret_cast<std::uintptr_t>(output)&63U)) {
+        // Route complete lines directly to the codeword. The outer pass
+        // fences streaming stores before the inner loop reads them in place.
+        pairForwardOuter<true>(input,output,plan);
+        pairInner<false,true,true>(output,output,*plan.certified22Plan);
+        return;
+    }
+#endif
+    SPIN_RS8_AVX2_NAME(outerForward)(input,scratch,plan,lanes);
     forwardInnerDispatch(scratch,output,*plan.certified22Plan,lanes,stream,plan.scratchBlocks());
 }
 // Stage entry points for differential checks and stage timing.
 void SPIN_RS8_AVX2_NAME(reverseRoute)(const Block* input,Block* scratch,const Plan& plan) {
     reverseInner(input,scratch,*plan.certified22Plan);
 }
-void SPIN_RS8_AVX2_NAME(outer)(const Block* scratch,Block* output,const Plan& plan) { transposeOuter(scratch,output,plan); }
+void SPIN_RS8_AVX2_NAME(outer)(const Block* scratch,Block* output,const Plan& plan) {
+#if SPIN_RS8_GFNI && defined(SPIN_GENERATED_GFNI)
+    if(plan.k>262144 && !(reinterpret_cast<std::uintptr_t>(output)&63U)) pairTransposeOuter<true>(scratch,output,plan);
+    else pairTransposeOuter<false>(scratch,output,plan);
+#else
+    transposeOuter(scratch,output,plan);
+#endif
+}
 void SPIN_RS8_AVX2_NAME(outerForward)(const Block* input,Block* scratch,const Plan& plan,unsigned lanes) {
+#if SPIN_RS8_GFNI && defined(SPIN_GENERATED_GFNI)
+    if(lanes==1) { pairForwardOuter<false>(input,scratch,plan); return; }
+#endif
     forwardOuter(input,scratch,plan,lanes);
 }
 void SPIN_RS8_AVX2_NAME(forwardInner)(const Block* scratch,Block* output,const Plan& plan,unsigned lanes) {

@@ -20,3 +20,62 @@ jobs:
         run: cmake --build out/spin --config Release --parallel 2
       - name: Test
         run: ctest --test-dir out/spin -C Release --output-on-failure
+      - name: Check default AVX-512 assembly and GFNI intrinsics
+        shell: bash
+        run: |
+          ext=S
+          if [[ "$RUNNER_OS" == Windows ]]; then ext=asm; fi
+          test -s "out/spin/spin/SpinInner.$ext"
+          test -s "out/spin/spin/SpinTransposeOuter.$ext"
+          test -s out/spin/spin/SpinPairEpoch.inc
+      - name: Build and run an installed C++ consumer
+        run: |
+          cmake --install out/spin --config Release --prefix "${{ github.workspace }}/out/install"
+          cmake -S spin/tests/consumer -B out/example -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ github.workspace }}/out/install"
+          cmake --build out/example --config Release
+          ctest --test-dir out/example -C Release --output-on-failure --no-tests=error
+      - name: Test standalone build without Python
+        run: |
+          cmake -S spin -B out/fallback -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_Python3=ON
+          cmake --build out/fallback --config Release --parallel 2
+          ctest --test-dir out/fallback -C Release --output-on-failure --no-tests=error
+      - name: Test the AVX2 and GFNI assembly reference without AVX-512
+        shell: bash
+        run: |
+          cmake -S spin -B out/gfni -DCMAKE_BUILD_TYPE=Release -DSPIN_ENABLE_AVX512=OFF -DSPIN_GFNI_ASM=ON -DSPIN_BUILD_BENCHMARKS=ON
+          cmake --build out/gfni --config Release --parallel 2
+          ext=S
+          if [[ "$RUNNER_OS" == Windows ]]; then ext=asm; fi
+          for variant in inplace reverse reverse_cached gather gather_cached; do
+            test -s "out/gfni/SpinPair_$variant.$ext"
+          done
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python3 spin/tools/check_avx2_codegen.py out/gfni/CMakeFiles/spin.dir/SpinPair_*.S.o
+            python3 spin/tools/check_avx2_codegen.py out/gfni/libspin.a out/gfni/spin_turbo_backends_bench
+          fi
+          ctest --test-dir out/gfni -C Release --output-on-failure --no-tests=error
+      - name: Check generated AVX2 and GFNI intrinsics on GCC and Clang
+        if: runner.os == 'Linux'
+        run: |
+          for cc in g++ clang++; do
+            dir="out/gfni-$cc"
+            cmake -S spin -B "$dir" -DCMAKE_CXX_COMPILER="$cc" -DCMAKE_BUILD_TYPE=Release \
+              -DSPIN_ENABLE_AVX512=OFF -DSPIN_GENERATED_GFNI=ON
+            cmake --build "$dir" --target spin_rs8_test --parallel 2
+            test -s "$dir/SpinPairEpoch.inc"
+            python3 spin/tools/check_avx2_codegen.py "$dir/libspin.a" "$dir/spin_rs8_test"
+            ctest --test-dir "$dir" -R '^spin_rs8_gfni$' --output-on-failure --no-tests=error
+          done
+      - name: Test Windows intrinsics fallback without MASM
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S spin -B out/intrinsics -A x64 -DCMAKE_ASM_MASM_COMPILER=NOTFOUND -DSPIN_GENERATED_INNER=ON -DSPIN_GENERATED_OUTER=ON
+          cmake --build out/intrinsics --config Release --parallel 2
+          if (!(Test-Path out/intrinsics/SpinPairEpoch.inc)) { throw "Missing GFNI intrinsics" }
+          ctest --test-dir out/intrinsics -C Release --output-on-failure --no-tests=error
+      - name: Test embedding from a C++ project
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S spin/tests/consumer -B out/embedded -DCMAKE_BUILD_TYPE=Release -DSPIN_SOURCE_DIR="$PWD" -DCMAKE_CXX_FLAGS=-Werror
+          cmake --build out/embedded --parallel 2
+          ctest --test-dir out/embedded --output-on-failure --no-tests=error

@@ -25,11 +25,15 @@ static SPIN_FORCEINLINE __m512i broadcast(const Words22& state) {
     static_assert(I<22);
     return _mm512_shuffle_i32x4(state.v[I/4],state.v[I/4],0x55*(I%4));
 }
-template<unsigned G>
+template<unsigned G,bool Direct=false>
 static SPIN_FORCEINLINE void pack(const Words22& words,Packed22& packed) {
     static_assert(G<3);
-    const auto lo=_mm512_permutex2var_epi8(words.v[2*G],packIndex<0>(),words.v[2*G+1]);
-    const auto hi=_mm512_permutex2var_epi8(words.v[2*G],packIndex<8>(),words.v[2*G+1]);
+    // Reverse the coordinate index inside each group of eight only
+    // when packing direct update inputs. Feedback packing stays canonical.
+    constexpr auto flip=Direct ? 0x70 : 0;
+    const auto mask=_mm512_set1_epi8(flip);
+    const auto lo=_mm512_permutex2var_epi8(words.v[2*G],_mm512_xor_si512(packIndex<0>(),mask),words.v[2*G+1]);
+    const auto hi=_mm512_permutex2var_epi8(words.v[2*G],_mm512_xor_si512(packIndex<8>(),mask),words.v[2*G+1]);
     const auto basis=_mm512_set1_epi64(0x0102040810204080ULL);
     packed.v[2*G]=_mm512_gf2p8affine_epi64_epi8(basis,lo,0);
     packed.v[2*G+1]=_mm512_gf2p8affine_epi64_epi8(basis,hi,0);
@@ -169,9 +173,15 @@ static SPIN_FORCEINLINE __m512i packInterleaved(__m512i value) {
         _mm512_set1_epi64(0x0102040810204080ULL),
         _mm512_shuffle_epi8(value,reverse),0);
 }
-template<unsigned G>
+template<unsigned G,bool Direct=false>
 static SPIN_FORCEINLINE void packCarried(const RawQuadratic22& raw,Packed22& packed) {
     static_assert(G==1 || G==2);
+    if constexpr(Direct) {
+        const auto basis=_mm512_set1_epi64(0x0102040810204080ULL);
+        packed.v[2*G]=_mm512_gf2p8affine_epi64_epi8(basis,raw.v[2*(G-1)],0);
+        packed.v[2*G+1]=_mm512_gf2p8affine_epi64_epi8(basis,raw.v[2*(G-1)+1],0);
+        return;
+    }
     packed.v[2*G]=packInterleaved(raw.v[2*(G-1)]);
     packed.v[2*G+1]=packInterleaved(raw.v[2*(G-1)+1]);
 }
@@ -198,7 +208,7 @@ static SPIN_FORCEINLINE void updateGroupCarried(const Packed22& before,const std
 
 // Software prefetch distance, in epochs, of the routed packets gathered by
 // the forward inner (measured on Zen 4 at K = 2^16): two for one lane, one
-// for two lanes, none for the lane-major kernel or the reverse scatter.
+// for two lanes, none for the lane-major kernel.
 #ifndef SPIN_RS8_PF_NARROW
 #define SPIN_RS8_PF_NARROW 2
 #endif
@@ -365,6 +375,19 @@ static SPIN_FORCEINLINE void firstStep(const Block* raw,std::size_t packetBase,
     ((packets[I]=_mm512_loadu_si512(raw+4*I)),...);
     (emit(packetBase+15-I,packets[15-I]),...);
 }
+template<unsigned... I>
+static SPIN_FORCEINLINE void prefetchReverse(const Block* input,std::size_t epoch,
+                                              const Plan& plan,std::integer_sequence<unsigned,I...>) {
+    // The input and both tables are consumed backwards.
+    const auto* nearInput=input+64*(epoch>=4?epoch-4:epoch);
+    const auto* farInput=input+64*(epoch>=32?epoch-32:epoch);
+    const auto ahead=epoch>=16?epoch-16:epoch;
+    _mm_prefetch(reinterpret_cast<const char*>(plan.updates.data()+9*ahead),_MM_HINT_T0);
+    _mm_prefetch(reinterpret_cast<const char*>(plan.routeBytes.data()+16*ahead),_MM_HINT_T0);
+    (_mm_prefetch(reinterpret_cast<const char*>(farInput+4*I),_MM_HINT_T1),...);
+    (_mm_prefetch(reinterpret_cast<const char*>(nearInput+4*I),_MM_HINT_T0),...);
+}
+
 template<bool Streaming>
 static SPIN_NOINLINE void reversePackedPeeled(const Block* __restrict input,
     Block* __restrict scratch,const Plan& plan) {
@@ -380,6 +403,8 @@ static SPIN_NOINLINE void reversePackedPeeled(const Block* __restrict input,
     Words22 state=initialFeedback(initial);
     RawQuadratic22 raw{{initial.packed[0],initial.packed[1],initial.packed[2],initial.packed[3]}};
     for(std::size_t epoch=first;--epoch;) {
+        if constexpr(Streaming)
+            prefetchReverse(input,epoch,plan,std::make_integer_sequence<unsigned,16>{});
         Packed22 before;
         pack<0>(state,before);packCarried<1>(raw,before);packCarried<2>(raw,before);
         streamHigh<true>(state,input+64*epoch,nullptr,16*epoch,emit,high);
@@ -446,16 +471,18 @@ static SPIN_FORCEINLINE void forwardFirst(const Block* input,const Plan& plan,
     lane.state=initialFeedback(initial);
     lane.raw={{initial.packed[0],initial.packed[1],initial.packed[2],initial.packed[3]}};
 }
-template<bool Last,class Emit>
+template<bool Last,bool Gather=true,bool Direct=false,class Emit>
 static SPIN_FORCEINLINE void forwardStep(const Block* input,const Plan& plan,std::size_t epoch,
     ForwardLane& lane,Emit& emit) {
     alignas(64) __m512i high[16];
+    const auto* raw=Gather?input:input+64*epoch;
+    const auto* route=Gather?plan.routeBytes.data()+16*epoch:nullptr;
     if constexpr(Last) {
-        streamHigh<true,true>(lane.state,input,plan.routeBytes.data()+16*epoch,16*epoch,emit,high);
+        streamHigh<true,Gather>(lane.state,raw,route,16*epoch,emit,high);
     } else {
         Packed22 before;
-        pack<0>(lane.state,before);packCarried<1>(lane.raw,before);packCarried<2>(lane.raw,before);
-        streamHigh<true,true>(lane.state,input,plan.routeBytes.data()+16*epoch,16*epoch,emit,high);
+        pack<0,Direct>(lane.state,before);packCarried<1,Direct>(lane.raw,before);packCarried<2,Direct>(lane.raw,before);
+        streamHigh<true,Gather>(lane.state,raw,route,16*epoch,emit,high);
         const auto feedback=feedbackPacked(finishMonomials(high));
         const auto* row=plan.forwardUpdates.data()+9*epoch;
         updateGroup<0>(before,row,feedback,lane.state);
@@ -463,7 +490,7 @@ static SPIN_FORCEINLINE void forwardStep(const Block* input,const Plan& plan,std
         updateGroupCarried<2>(before,row,feedback,lane.state,lane.raw);
     }
 }
-template<bool Stream>
+template<bool Stream,bool Direct>
 static SPIN_NOINLINE void forwardNarrow(const Block* __restrict input,Block* __restrict output,
     const Plan& plan) {
     const auto epochs=plan.n/64;
@@ -474,7 +501,7 @@ static SPIN_NOINLINE void forwardNarrow(const Block* __restrict input,Block* __r
     for(std::size_t epoch=1; epoch+1<epochs; ++epoch) {
         if constexpr(SPIN_RS8_PF_NARROW>0) if(epoch+SPIN_RS8_PF_NARROW<epochs)
             prefetchPackets<false>(input,plan.routeBytes.data()+16*(epoch+SPIN_RS8_PF_NARROW));
-        forwardStep<false>(input,plan,epoch,lane,emit);
+        forwardStep<false,true,Direct>(input,plan,epoch,lane,emit);
     }
     forwardStep<true>(input,plan,epochs-1,lane,emit);
 }
@@ -519,7 +546,7 @@ static SPIN_FORCEINLINE void storeChunk(Block* output,const __m512i (&values)[L]
     std::size_t e0,unsigned count) {
     for(unsigned e=0; e<count; ++e) storeEpoch<Stream,L,E>(output+64*L*(e0+e),values,e);
 }
-template<bool Stream,unsigned L,unsigned E>
+template<bool Stream,bool Direct,unsigned L,unsigned E>
 static SPIN_NOINLINE void forwardWide(const Block* __restrict input,Block* __restrict output,
     const Plan& plan,std::size_t plane) {
     const auto epochs=plan.n/64;
@@ -540,7 +567,7 @@ static SPIN_NOINLINE void forwardWide(const Block* __restrict input,Block* __res
                 if constexpr(SPIN_RS8_PF_WIDE>0) if(e0+e+SPIN_RS8_PF_WIDE<epochs)
                     prefetchPackets<false>(in,plan.routeBytes.data()+16*(e0+e+SPIN_RS8_PF_WIDE));
                 EpochOutput emit{values[lane]+16*e};
-                forwardStep<false>(in,plan,e0+e,state,emit);
+                forwardStep<false,true,Direct>(in,plan,e0+e,state,emit);
             }
             lanes[lane]=state;
         }
@@ -570,9 +597,10 @@ template<> struct LaneVector<4> { using V=__m512i; using X=X512; };
 template<> struct LaneVector<2> { using V=__m256i; using X=X256; };
 
 // The GL22 forward update in the narrow layout, without feedback.
+template<bool Direct>
 static SPIN_FORCEINLINE Words22 updateNarrow(const Words22& state,const std::uint64_t* row) {
     Packed22 before;
-    pack<0>(state,before);pack<1>(state,before);pack<2>(state,before);
+    pack<0,Direct>(state,before);pack<1,Direct>(state,before);pack<2,Direct>(state,before);
     Words22 result;
     const auto group=[&](auto g) {
         constexpr unsigned G=decltype(g)::value;
@@ -655,7 +683,7 @@ template<bool Stream,unsigned L> struct LaneStore {
         else _mm256_storeu_si256(reinterpret_cast<__m256i*>(at),value);
     }
 };
-template<bool Stream,unsigned L>
+template<bool Stream,bool Direct,unsigned L>
 static SPIN_NOINLINE void forwardLaneMajor(const Block* __restrict input,Block* __restrict output,
     const Plan& plan,std::size_t plane) {
     using V=typename LaneVector<L>::V;
@@ -699,7 +727,7 @@ SPIN_UNROLL8
         lanemajor::feedbackH<V,X>(mono,f);
         Words22 n[L];
         toNarrow<L>(w,n);
-        for(unsigned lane=0; lane<L; ++lane) n[lane]=updateNarrow(n[lane],plan.forwardUpdates.data()+9*epoch);
+        for(unsigned lane=0; lane<L; ++lane) n[lane]=updateNarrow<Direct>(n[lane],plan.forwardUpdates.data()+9*epoch);
         fromNarrow<L>(n,f,w);
     }
     const auto* r=route+16*(epochs-1);
@@ -713,34 +741,315 @@ SPIN_UNROLL8
         evalBlock(weights,h,x,st,8*h);
     }
 }
-template<bool Stream>
+template<bool Stream,bool Direct=false>
 static void forwardInner(const Block* scratch,Block* output,const Plan& plan,unsigned lanes,std::size_t plane) {
-    if(lanes==1) forwardNarrow<Stream>(scratch,output,plan);
+    if(lanes==1) forwardNarrow<Stream,Direct>(scratch,output,plan);
     // Measured selection: packet layout with staged interleave for two
     // lanes, lane-major XOR networks for four lanes.
 #if SPIN_RS8_W2_LANE_MAJOR
-    else if(lanes==2) forwardLaneMajor<Stream,2>(scratch,output,plan,plane);
+    else if(lanes==2) forwardLaneMajor<Stream,Direct,2>(scratch,output,plan,plane);
 #else
-    else if(lanes==2) forwardWide<Stream,2,SPIN_RS8_WIDE_EPOCHS>(scratch,output,plan,plane);
+    else if(lanes==2) forwardWide<Stream,Direct,2,SPIN_RS8_WIDE_EPOCHS>(scratch,output,plan,plane);
 #endif
 #if SPIN_RS8_LANE_MAJOR
-    else forwardLaneMajor<Stream,4>(scratch,output,plan,plane);
+    else forwardLaneMajor<Stream,Direct,4>(scratch,output,plan,plane);
 #else
-    else forwardWide<Stream,4,SPIN_RS8_WIDE_EPOCHS>(scratch,output,plan,plane);
+    else forwardWide<Stream,Direct,4,SPIN_RS8_WIDE_EPOCHS>(scratch,output,plan,plane);
 #endif
     if constexpr(Stream) _mm_sfence();
 }
 
 }
+template<unsigned G>
+static SPIN_FORCEINLINE void multiplyState(const Packed22& before,const std::uint64_t* row,Packed22& product) {
+    const auto m0=_mm512_set1_epi64(row[3*G]),m1=_mm512_set1_epi64(row[3*G+1]),m2=_mm512_set1_epi64(row[3*G+2]);
+    auto lo=_mm512_ternarylogic_epi64(
+        _mm512_gf2p8affine_epi64_epi8(m0,before.v[0],0),
+        _mm512_gf2p8affine_epi64_epi8(m1,before.v[2],0),
+        _mm512_gf2p8affine_epi64_epi8(m2,before.v[4],0),0x96);
+    auto hi=_mm512_ternarylogic_epi64(
+        _mm512_gf2p8affine_epi64_epi8(m0,before.v[1],0),
+        _mm512_gf2p8affine_epi64_epi8(m1,before.v[3],0),
+        _mm512_gf2p8affine_epi64_epi8(m2,before.v[5],0),0x96);
+    product.v[2*G]=lo;
+    product.v[2*G+1]=hi;
+}
+// For the in-place 128-bit path on Zen 4, GCC benefits from keeping
+// only word vector 3 unpacked across epochs. Clang prefers all four.
+#if defined(__GNUC__) && !defined(__clang__)
+static constexpr bool deferQuadratic=true;
+#else
+static constexpr bool deferQuadratic=false;
+#endif
+template<unsigned G>
+static SPIN_FORCEINLINE void addFeedback(const Packed22& product,const Feedback22& feedback,ForwardLane& lane) {
+    auto lo=product.v[2*G],hi=product.v[2*G+1];
+    auto& words=lane.state;
+    auto& raw=lane.raw;
+    if constexpr(G==0) {
+        words.v[0]=_mm512_xor_si512(_mm512_permutex2var_epi8(lo,unpackIndex<0>(),hi),feedback.word0);
+        words.v[1]=_mm512_xor_si512(_mm512_permutex2var_epi8(lo,unpackIndex<4>(),hi),feedback.word1);
+    } else {
+        lo=_mm512_xor_si512(lo,feedback.packed[2*(G-1)]);
+        hi=_mm512_xor_si512(hi,feedback.packed[2*(G-1)+1]);
+        raw.v[2*(G-1)]=lo;
+        raw.v[2*(G-1)+1]=hi;
+        if constexpr(!deferQuadratic)
+            words.v[2*G]=_mm512_permutex2var_epi8(lo,unpackIndex<0>(),hi);
+        if constexpr(!deferQuadratic || G==1)
+            words.v[2*G+1]=_mm512_permutex2var_epi8(lo,unpackIndex<4>(),hi);
+    }
+}
+// Retain the packed feedback across the loop boundary. Reconstruct only
+// the deferred words before output evaluation, including the last epoch.
+static SPIN_FORCEINLINE void unpackDelayed(ForwardLane& lane) {
+    lane.state.v[2]=_mm512_permutex2var_epi8(lane.raw.v[0],unpackIndex<0>(),lane.raw.v[1]);
+    lane.state.v[4]=_mm512_permutex2var_epi8(lane.raw.v[2],unpackIndex<0>(),lane.raw.v[3]);
+    lane.state.v[5]=_mm512_permutex2var_epi8(lane.raw.v[2],unpackIndex<4>(),lane.raw.v[3]);
+}
+template<unsigned ahead>
+static SPIN_NOINLINE void routedInplace(Block* data,const Plan& plan) {
+    // The first 64 records are unchanged since the initial state is zero.
+    // The remaining epochs consume each packet before overwriting it. Keep
+    // the ordinary stores on the lines we just fetched for the recurrence.
+    ForwardLane lane;
+    alignas(64) __m512i packets[16],high[16];
+    for(unsigned j=0;j<16;++j) packets[j]=_mm512_load_si512(data+4*j);
+    highFromPackets(packets,high);
+    const auto initial=feedbackPacked(finishMonomials(high));
+    lane.state=initialFeedback(initial);
+    lane.raw={{initial.packed[0],initial.packed[1],initial.packed[2],initial.packed[3]}};
+    DirectOutput<false> emit{data};
+    const auto epochs=plan.n/64;
+    for(std::size_t epoch=1;epoch+1<epochs;++epoch) {
+        if constexpr(deferQuadratic) unpackDelayed(lane);
+        if(epoch+ahead<epochs) {
+            const auto* next=reinterpret_cast<const char*>(data+64*(epoch+ahead));
+            for(unsigned j=0;j<16;++j) _mm_prefetch(next+64*j,_MM_HINT_T0);
+#if defined(__clang__)
+            // On Zen 4 the Clang build benefits from fetching the update
+            // with its packets only at the shorter lengths.
+            if constexpr(ahead==7)
+                _mm_prefetch(reinterpret_cast<const char*>(plan.forwardUpdates.data()+9*(epoch+ahead)),_MM_HINT_T1);
+#endif
+        }
+#if !defined(__clang__)
+        // Fetch the small update row separately, one epoch ahead.
+        _mm_prefetch(reinterpret_cast<const char*>(plan.forwardUpdates.data()+9*(epoch+1)),_MM_HINT_T0);
+#endif
+        Packed22 before;
+        pack<0>(lane.state,before);packCarried<1>(lane.raw,before);packCarried<2>(lane.raw,before);
+        Packed22 product;
+        const auto* row=plan.forwardUpdates.data()+9*epoch;
+        const auto* raw=data+64*epoch;
+        const auto packetBase=16*epoch;
+        const auto& state=lane.state;
+        // Each quartet contributes raw feedback before its four stores.
+        // Alternate the first three quartets with the three independent
+        // state products. Only combine them once feedback is complete.
+        const auto row0=state.v[1];
+        const auto row1=_mm512_xor_si512(row0,state.v[2]);
+        const auto row2=_mm512_xor_si512(row0,state.v[3]);
+        const auto row3=_mm512_xor_si512(row1,state.v[3]);
+        const auto terms=transpose4(row0,row1,row2,row3);
+        const auto d1=terms.a,d2=terms.b,d4=terms.c,d8=terms.d;
+        const auto c12=broadcast<16>(state),c20=broadcast<17>(state);
+        const auto c24=broadcast<18>(state),c36=broadcast<19>(state);
+        const auto c40=broadcast<20>(state),c48=broadcast<21>(state);
+        const auto d0a=_mm512_mask_xor_epi64(state.v[0],0xcc,state.v[0],_mm512_shuffle_i32x4(state.v[0],state.v[0],0xa0));
+        const auto d0=_mm512_mask_xor_epi64(d0a,0xf0,d0a,_mm512_shuffle_i32x4(d0a,d0a,0x44));
+        auto d3=c12;
+        auto d5=c20;
+        auto d6=c24;
+        auto d9=c36;
+        auto d10=c40;
+        auto d12=c48;
+        __m512i g30,g31,g32,g33;
+        {
+            const auto x3=_mm512_load_si512(raw+60);
+            const auto x2=_mm512_load_si512(raw+56);
+            const auto x1=_mm512_load_si512(raw+52);
+            const auto x0=_mm512_load_si512(raw+48);
+            g31=_mm512_xor_si512(x1,x3);
+            g32=_mm512_xor_si512(x2,x3);
+            g30=_mm512_ternarylogic_epi64(x0,x2,g31,0x96);
+            g33=x3;
+            const auto b0=_mm512_xor_si512(_mm512_xor_si512(_mm512_xor_si512(d0,d4),d8),d12);
+            const auto b1=_mm512_xor_si512(_mm512_xor_si512(d1,d5),d9);
+            const auto b2=_mm512_xor_si512(_mm512_xor_si512(d2,d6),d10);
+            const auto e1=_mm512_xor_si512(b0,b1);
+            const auto e2=_mm512_xor_si512(b0,b2);
+            const auto e3=_mm512_xor_si512(_mm512_xor_si512(e1,b2),d3);
+            emit(packetBase+15,_mm512_xor_si512(e3,x3));
+            emit(packetBase+14,_mm512_xor_si512(e2,x2));
+            emit(packetBase+13,_mm512_xor_si512(e1,x1));
+            emit(packetBase+12,_mm512_xor_si512(b0,x0));
+        }
+
+        multiplyState<2>(before,row,product);
+        __m512i g20,g21,g22,g23;
+        {
+            const auto x3=_mm512_load_si512(raw+44);
+            const auto x2=_mm512_load_si512(raw+40);
+            const auto x1=_mm512_load_si512(raw+36);
+            const auto x0=_mm512_load_si512(raw+32);
+            g21=_mm512_xor_si512(x1,x3);
+            g22=_mm512_xor_si512(x2,x3);
+            g20=_mm512_ternarylogic_epi64(x0,x2,g21,0x96);
+            g23=x3;
+            const auto b0=_mm512_xor_si512(d0,d8);
+            const auto b1=_mm512_xor_si512(d1,d9);
+            const auto b2=_mm512_xor_si512(d2,d10);
+            const auto e1=_mm512_xor_si512(b0,b1);
+            const auto e2=_mm512_xor_si512(b0,b2);
+            const auto e3=_mm512_xor_si512(_mm512_xor_si512(e1,b2),d3);
+            emit(packetBase+11,_mm512_xor_si512(e3,x3));
+            emit(packetBase+10,_mm512_xor_si512(e2,x2));
+            emit(packetBase+9,_mm512_xor_si512(e1,x1));
+            emit(packetBase+8,_mm512_xor_si512(b0,x0));
+        }
+
+        multiplyState<1>(before,row,product);
+        __m512i g00,g01,g02,g03;
+        {
+            const auto x3=_mm512_load_si512(raw+12);
+            const auto x2=_mm512_load_si512(raw+8);
+            const auto x1=_mm512_load_si512(raw+4);
+            const auto x0=_mm512_load_si512(raw+0);
+            g01=_mm512_xor_si512(x1,x3);
+            g02=_mm512_xor_si512(x2,x3);
+            g00=_mm512_ternarylogic_epi64(x0,x2,g01,0x96);
+            g03=x3;
+            const auto b0=d0;
+            const auto b1=d1;
+            const auto b2=d2;
+            const auto e1=_mm512_xor_si512(b0,b1);
+            const auto e2=_mm512_xor_si512(b0,b2);
+            const auto e3=_mm512_xor_si512(_mm512_xor_si512(e1,b2),d3);
+            emit(packetBase+3,_mm512_xor_si512(e3,x3));
+            emit(packetBase+2,_mm512_xor_si512(e2,x2));
+            emit(packetBase+1,_mm512_xor_si512(e1,x1));
+            emit(packetBase+0,_mm512_xor_si512(b0,x0));
+        }
+
+        multiplyState<0>(before,row,product);
+        __m512i g10,g11,g12,g13;
+        {
+            const auto x3=_mm512_load_si512(raw+28);
+            const auto x2=_mm512_load_si512(raw+24);
+            const auto x1=_mm512_load_si512(raw+20);
+            const auto x0=_mm512_load_si512(raw+16);
+            g11=_mm512_xor_si512(x1,x3);
+            g12=_mm512_xor_si512(x2,x3);
+            g10=_mm512_ternarylogic_epi64(x0,x2,g11,0x96);
+            g13=x3;
+            const auto b0=_mm512_xor_si512(d0,d4);
+            const auto b1=_mm512_xor_si512(d1,d5);
+            const auto b2=_mm512_xor_si512(d2,d6);
+            const auto e1=_mm512_xor_si512(b0,b1);
+            const auto e2=_mm512_xor_si512(b0,b2);
+            const auto e3=_mm512_xor_si512(_mm512_xor_si512(e1,b2),d3);
+            emit(packetBase+7,_mm512_xor_si512(e3,x3));
+            emit(packetBase+6,_mm512_xor_si512(e2,x2));
+            emit(packetBase+5,_mm512_xor_si512(e1,x1));
+            emit(packetBase+4,_mm512_xor_si512(b0,x0));
+        }
+
+        const auto cd0=_mm512_xor_si512(g20,g30);
+        const auto cd1=_mm512_xor_si512(g21,g31);
+        const auto cd2=_mm512_xor_si512(g22,g32);
+        const auto cd3=_mm512_xor_si512(g23,g33);
+        high[0]=_mm512_ternarylogic_epi64(g00,g10,cd0,0x96);
+        high[1]=_mm512_ternarylogic_epi64(g01,g11,cd1,0x96);
+        high[2]=_mm512_ternarylogic_epi64(g02,g12,cd2,0x96);
+        high[3]=_mm512_ternarylogic_epi64(g03,g13,cd3,0x96);
+        high[4]=_mm512_xor_si512(g10,g30);
+        high[5]=_mm512_xor_si512(g11,g31);
+        high[6]=_mm512_xor_si512(g12,g32);
+        high[8]=cd0;
+        high[9]=cd1;
+        high[10]=cd2;
+        high[12]=g30;
+        const auto feedback=feedbackPacked(finishMonomials(high));
+        addFeedback<2>(product,feedback,lane);
+        addFeedback<1>(product,feedback,lane);
+        addFeedback<0>(product,feedback,lane);
+    }
+    if(epochs>1) {
+        if constexpr(deferQuadratic) unpackDelayed(lane);
+        forwardStep<true,false>(data,plan,epochs-1,lane,emit);
+    }
+}
+
+#if defined(SPIN_GENERATED_INNER)
+// System V leaf function, called only for the aligned one-lane streaming path.
+extern "C" void spin_inner_asm(Block*,const std::uint64_t*,std::size_t);
+extern "C" void spin_inner_near(Block*,const std::uint64_t*,std::size_t);
+#endif
+void forwardRoutedInplace(Block* data,const Plan& plan) {
+#if defined(SPIN_GENERATED_INNER)
+    if(plan.directForward) {
+        // With mostly streaming scatter stores, a second prefetch for
+        // each packet costs more than it saves on the large working sets.
+        if(plan.k>1572864)
+            spin_inner_near(data,plan.forwardUpdates.data(),plan.n/64);
+        else
+            spin_inner_asm(data,plan.forwardUpdates.data(),plan.n/64);
+        return;
+    }
+#endif
+    if(plan.k<=1048576) {
+        routedInplace<7>(data,plan);
+    } else {
+        // The larger streaming path uses a shorter prefetch distance.
+        routedInplace<6>(data,plan);
+    }
+}
+
 void forwardInnerFast(const Block* scratch,Block* output,const Plan& plan,unsigned lanes,bool stream,
                       std::size_t plane) {
     if(!plane) plane=plan.scratchBlocks();
+#if defined(SPIN_GENERATED_INNER)
+    if(plan.directForward) {
+        if(stream && !(reinterpret_cast<std::uintptr_t>(output)&63U))
+            forwardInner<true,true>(scratch,output,plan,lanes,plane);
+        else
+            forwardInner<false,true>(scratch,output,plan,lanes,plane);
+        return;
+    }
+#endif
     if(stream && !(reinterpret_cast<std::uintptr_t>(output)&63U))
         forwardInner<true>(scratch,output,plan,lanes,plane);
     else
         forwardInner<false>(scratch,output,plan,lanes,plane);
 }
+#if defined(SPIN_GENERATED_INNER)
+extern "C" {
+using ReverseKernel = void(const Block*,const std::uint64_t*,std::size_t,Block*,const std::uint32_t*);
+ReverseKernel spin_reverse_dense,spin_reverse_split,spin_reverse_stream;
+void spin_reverse_banked(const Block*,const std::uint64_t*,std::size_t,Block*,const std::uint32_t*,std::uint64_t);
+}
+#endif
 void reverseRouteFast(const Block* input,Block* scratch,const Plan& plan) {
+#if defined(SPIN_GENERATED_INNER)
+    if(plan.k>262144) {
+        // Start at the last epoch with zero carry. The split kernel
+        // switches store policy without resetting that carry.
+        const auto epochs=plan.n/64;
+        const auto last=epochs-1;
+        if(plan.bankedStores) {
+            spin_reverse_banked(input+64*last,plan.updates.data()+9*last,epochs,scratch,
+                                plan.routeBytes.data()+16*last,plan.cachedRegions);
+            _mm_sfence();
+            return;
+        }
+        const auto kernel=plan.k<=786432 ? spin_reverse_dense :
+                          plan.k<=2097152 ? spin_reverse_split : spin_reverse_stream;
+        kernel(input+64*last,plan.updates.data()+9*last,epochs,scratch,plan.routeBytes.data()+16*last);
+        _mm_sfence();
+        return;
+    }
+#endif
     if(plan.k<=262144) {
         reversePackedPeeled<false>(input,scratch,plan);
     } else {

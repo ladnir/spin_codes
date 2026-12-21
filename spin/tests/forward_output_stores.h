@@ -74,7 +74,7 @@ void forwardOutputStores(const Code& code,AllocationCheck allocationCheck) {
             // Streaming may fall back at 16-byte but not 64-byte alignment.
             for(auto alignment:{0U,16U}) {
                 offset=alignment;auto out=output.bytes().subspan(64+offset,outBytes);
-                for(auto policy:{OutputStores::Cached,OutputStores::Streaming,OutputStores::Cached}) {
+                for(auto policy:{OutputStores::Cached,OutputStores::Streaming,OutputStores::Fresh,OutputStores::Cached}) {
                     selected=policy;std::fill(output.bytes().begin(),output.bytes().end(),std::byte{0xa5});
                     allocationCheck([&]{code.forward_bytes(in,out,work,selected);});
                     verify(out);

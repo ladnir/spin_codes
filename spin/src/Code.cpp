@@ -29,6 +29,9 @@ Backend selectTurboBackend(Backend requested) {
     throw std::invalid_argument("SPIN unknown backend");
 }
 certified22::SetupPath turboSetupPath(Backend b) noexcept {
+#if defined(SPIN_GENERATED_INNER) || defined(SPIN_GENERATED_OUTER)
+    if(b==Backend::Avx512) return certified22::SetupPath::Direct512;
+#endif
     // An explicit AVX2 or Portable backend also uses that setup (bit-identical).
     return (b==Backend::Avx2 || b==Backend::Avx2Gfni)?certified22::SetupPath::Avx2:
         b==Backend::Portable?certified22::SetupPath::Portable:certified22::SetupPath::Automatic;
@@ -92,6 +95,20 @@ struct Scratch {
     Width width;
     MemoryPolicy policy;
     Buffer buffer;
+#if defined(SPIN_GENERATED_OUTER)
+    // A cache hint only. Never dereference an address from a previous call.
+    std::uintptr_t lastStreamingOutput=0;
+#endif
+    bool rememberOutput([[maybe_unused]] const void* output=nullptr) noexcept {
+#if defined(SPIN_GENERATED_OUTER)
+        const auto address=reinterpret_cast<std::uintptr_t>(output);
+        const bool reused=output && address==lastStreamingOutput;
+        lastStreamingOutput=address;
+        return reused;
+#else
+        return false;
+#endif
+    }
     Scratch(std::shared_ptr<const Plan> p,Width w,MemoryPolicy memory)
         :plan(std::move(p)),width(w),policy(memory),
          buffer(plan->scratchBlocks()*static_cast<unsigned>(w),memory) {
@@ -103,6 +120,9 @@ struct Scratch {
     }
     storage::block* work() noexcept { return reinterpret_cast<storage::block*>(buffer.bytes().data()); }
 };
+StreamAccess StreamAccess::from(Workspace& w) {
+    return {w.scratch_->plan->turbo,w.scratch_->buffer.bytes().data()};
+}
 static void aligned(const void* p) {
     if(!p || reinterpret_cast<std::uintptr_t>(p)%16)
         throw std::invalid_argument("SPIN SIMD buffers require 16-byte alignment");
@@ -175,6 +195,7 @@ void Code::prepare_workspace(Workspace& w) const {
     if(w.scratch_ &&
        w.scratch_->buffer.bytes().size()==plan_->scratchBlocks()*static_cast<unsigned>(w.scratch_->width)) {
         w.scratch_->plan=plan_;
+        w.scratch_->rememberOutput();
         return;
     }
     const auto width=w.scratch_?w.scratch_->width:Width::Bits128;
@@ -197,9 +218,9 @@ detail::Scratch& Code::check_workspace(Workspace& w) const {
 void Code::forward_bytes(std::span<const std::byte> in,std::span<std::byte> out,Workspace& w,
                          OutputStores stores) const {
     auto& scratch=check_workspace(w);
-    if(stores!=OutputStores::Streaming && stores!=OutputStores::Cached)
+    if(stores!=OutputStores::Streaming && stores!=OutputStores::Cached && stores!=OutputStores::Fresh)
         throw std::invalid_argument("SPIN unknown forward output store policy");
-    const bool stream=stores==OutputStores::Streaming;
+    const bool stream=stores!=OutputStores::Cached;
     const auto width=static_cast<unsigned>(scratch.width);
     if(in.size()!=message_size()*width || out.size()!=code_size()*width)
         throw std::invalid_argument("SPIN forward buffer size mismatch");
@@ -213,7 +234,11 @@ void Code::forward_bytes(std::span<const std::byte> in,std::span<std::byte> out,
     const unsigned lanes=width/16;
     switch(plan_->selected) {
 #if SPIN_AVX512
-    case Backend::Avx512:detail::rs8::forwardFast(input,output,work,turbo,lanes,stream);return;
+    case Backend::Avx512: {
+        const bool reused=scratch.rememberOutput(stores==OutputStores::Streaming?output:nullptr);
+        detail::rs8::forwardFast(input,output,work,turbo,lanes,stream,stores==OutputStores::Fresh,reused);
+        return;
+    }
 #endif
 #if SPIN_X86
     case Backend::Avx2Gfni:detail::rs8::forwardAvx2Gfni(input,output,work,turbo,lanes,stream);return;
@@ -233,6 +258,7 @@ void Code::transpose_bytes(std::span<const std::byte> in,std::span<std::byte> ou
     detail::aligned(in.data());detail::aligned(out.data());
     if(detail::overlap(in.data(),in.size(),out.data(),out.size()))
         throw std::invalid_argument("SPIN transpose buffers overlap; use transpose_inplace");
+    scratch.rememberOutput();
     detail::turboTranspose(plan_->selected,reinterpret_cast<const detail::storage::block*>(in.data()),
         reinterpret_cast<detail::storage::block*>(out.data()),scratch.work(),plan_->turbo);
 }
@@ -272,6 +298,7 @@ void Code::transpose_inplace_bytes(std::span<std::byte> buffer,Workspace& w) con
         throw std::invalid_argument("SPIN in-place transpose requires 2K 128-bit records");
     detail::aligned(buffer.data());
     auto* p=reinterpret_cast<detail::storage::block*>(buffer.data());
+    scratch.rememberOutput();
     detail::turboTranspose(plan_->selected,p,p,scratch.work(),plan_->turbo);
 }
 }

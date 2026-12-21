@@ -20,7 +20,12 @@ cmake --install out/spin --config Release --prefix /path/to/install
 ```
 
 The library includes portable C++ and optimized x86-64 and AArch64 kernels.
-No Python, TeX, libOTe, or Hypercat dependency is required to build the library.
+On Windows x64 with MSVC and Linux x86-64 with GCC or Clang, CMake uses
+Python 3.9+ and the platform assembler when available to build the optimized
+AVX-512 kernels. Runtime
+dispatch selects a backend for the CPU. See [build options](spin/README.md#choosing-a-kernel)
+for fallbacks and existing build directories. The [example](spin/examples/basic/main.cpp)
+shows how to reuse an aligned buffer for forward and transposed encoding.
 
 ```cmake
 find_package(spin 0.4 CONFIG REQUIRED)

@@ -1,5 +1,6 @@
 #include "Rs8.h"
 #include "Field.h"
+#include <utility>
 #include "../packet/PacketLargeInner.h"
 
 
@@ -112,31 +113,82 @@ static SPIN_FORCEINLINE void finishPair(const __m512i* packed,Block* output) {
     storePair<Stream,2,Plane>(a,b,output);storePair<Stream,3,Plane>(a,b,output);
 }
 
-template<bool Stream>
+template<unsigned... I>
+static SPIN_FORCEINLINE void prefetchColumn(const Block* farInput,const Block* nearInput,
+                                            std::integer_sequence<unsigned,I...>) {
+    (_mm_prefetch(reinterpret_cast<const char*>(farInput+4*I),_MM_HINT_T1),...);
+    (_mm_prefetch(reinterpret_cast<const char*>(nearInput+4*I),_MM_HINT_T0),...);
+}
+
+template<bool Stream,bool Prefetch>
 static SPIN_NOINLINE void group(const Block* __restrict in,Block* __restrict out,
-    const Coeff* __restrict coeff) {
+    const Coeff* __restrict coeff,const Block* farInput,const Block* nearInput) {
     alignas(64) __m512i packed[64];
-    mix(in+32*0,packed+8*0,coeff[0]);mix(in+32*1,packed+8*1,coeff[1]);
-    mix(in+32*2,packed+8*2,coeff[2]);mix(in+32*3,packed+8*3,coeff[3]);
-    mix(in+32*4,packed+8*4,coeff[4]);mix(in+32*5,packed+8*5,coeff[5]);
-    mix(in+32*6,packed+8*6,coeff[6]);mix(in+32*7,packed+8*7,coeff[7]);
+#if defined(__clang__) && defined(__linux__)
+    // Keep the aligned object addressable. Otherwise Clang can scalarize
+    // the array and spill ZMM values across cache-line boundaries.
+    if constexpr(Prefetch) asm volatile("" : : "r"(packed));
+#endif
+    auto column=[&](unsigned j) {
+        if constexpr(Prefetch)
+            prefetchColumn(farInput+32*j,nearInput+32*j,std::make_integer_sequence<unsigned,8>{});
+        mix(in+32*j,packed+8*j,coeff[j]);
+#if defined(__GNUC__) && !defined(__clang__)
+        // Keep GCC from hoisting all 128 hints ahead of the first mix.
+        // This is a compiler barrier only.
+        if constexpr(Prefetch) asm volatile("" ::: "memory");
+#endif
+    };
+    column(0);column(1);column(2);column(3);
+    column(4);column(5);column(6);column(7);
     finishPair<Stream,0>(packed,out);finishPair<Stream,2>(packed,out);
     finishPair<Stream,4>(packed,out);finishPair<Stream,6>(packed,out);
 }
 
-template<bool Stream>
+template<bool Stream,bool Prefetch=false>
 static void outer(const Block* in,Block* out,const Plan& plan) {
-    for(std::size_t g=0;g<plan.groups;++g)
-        group<Stream>(in+groupStride*g,out+128*g,plan.field.data()+8*g);
+    for(std::size_t g=0;g<plan.groups;++g) {
+        constexpr std::size_t ahead=6;
+        const auto* coeff=plan.field.data()+8*g;
+        const auto* current=in+groupStride*g;
+        if constexpr(Prefetch) {
+            const bool far=g+ahead<plan.groups;
+            if(far)_mm_prefetch(reinterpret_cast<const char*>(coeff+8*ahead),_MM_HINT_T0);
+            group<Stream,true>(current,out+128*g,coeff,far?current+ahead*groupStride:current,
+                               g+1<plan.groups?current+groupStride:current);
+        } else {
+            group<Stream,false>(current,out+128*g,coeff,nullptr,nullptr);
+        }
+    }
     if constexpr(Stream) _mm_sfence();
 }
 }
 
+#if defined(SPIN_GENERATED_OUTER)
+static_assert(groupStride*sizeof(Block)==4160 && sizeof(Coeff)==9);
+extern "C" void spin_transpose_outer(const Block*,Block*,const Coeff*,std::size_t);
+extern "C" void spin_transpose_outer_cached(const Block*,Block*,const Coeff*,std::size_t);
+#endif
+
 void outerFast(const Block* in,Block* out,const Plan& plan) {
-    if(plan.k>262144 && !(reinterpret_cast<std::uintptr_t>(out)&63U))
-        outer<true>(in,out,plan);
-    else
+#if defined(SPIN_GENERATED_OUTER)
+    // Small outputs can stay in cache. The cached kernel accepts any alignment.
+    if(plan.k<=196608) {
+        spin_transpose_outer_cached(in,out,plan.field.data(),plan.groups);
+        return;
+    }
+    if(plan.k<=1572864 && !(reinterpret_cast<std::uintptr_t>(out)&63U)) {
+        spin_transpose_outer(in,out,plan.field.data(),plan.groups);
+        _mm_sfence();
+        return;
+    }
+#endif
+    if(plan.k<=262144)
         outer<false>(in,out,plan);
+    else if(!(reinterpret_cast<std::uintptr_t>(out)&63U))
+        outer<true,true>(in,out,plan);
+    else
+        outer<false,true>(in,out,plan);
 }
 
 void outerCached(const Block* in,Block* out,const Plan& plan) {

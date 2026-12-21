@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(SPINCodes VERSION 0.3.0 LANGUAGES CXX)
 
-option(SPIN_BUILD_TESTS "Build standalone API tests" ON)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    option(SPIN_BUILD_TESTS "Build standalone API tests" ON)
+endif()
 if(SPIN_BUILD_TESTS)
     enable_testing()
 endif()

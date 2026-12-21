@@ -15,7 +15,9 @@ bool validMessageSize(std::size_t k) noexcept;
 // AVX2 setup when available, else the portable fast setup; all paths
 // produce bit-identical tables. Scalar (the literal oracle), Avx2 and Portable
 // force a path for differential tests (Avx2 requires cpu_avx2()).
-enum class SetupPath { Automatic, Scalar, Avx2, Portable };
+// Direct512 is for an AVX-512 Code instance with the generated forward
+// loop. Only that plan may select the direct forward coefficient layout.
+enum class SetupPath { Automatic, Scalar, Avx2, Portable, Direct512 };
 
 // Turbo's routing and exact t64/s22 inner: four-bit routing through 64
 // regions and GL22 epoch updates. State runs continuously across region
@@ -31,7 +33,14 @@ struct Plan {
     std::vector<std::uint64_t> updates;
     // Forward-direction updates in the same fast-circuit basis and packed
     // 3x3 GFNI block layout: basis * R^T * inverseBasis per epoch.
+    // With directForward, all three columns have reversed bits in
+    // each byte. Every other table, including updates, is unchanged.
     std::vector<std::uint64_t> forwardUpdates;
+    bool directForward = false;
+    // For banked reverse scatter, bit j selects ordinary stores for live
+    // region j. All other regions use non-temporal stores.
+    bool bankedStores = false;
+    std::uint64_t cachedRegions = 0;
     std::size_t scratchBlocks() const noexcept { return groups * groupStride; }
     std::size_t setupBytes() const noexcept;
 };
@@ -44,6 +53,8 @@ struct Plan {
 void reverseRouteScalar(const Block*, Block* scratch, const Plan&);
 // plane is the lane-plane stride in blocks; 0 selects scratchBlocks().
 void forwardInnerScalar(const Block* scratch, Block*, const Plan&, unsigned lanes, std::size_t plane = 0);
+// Input packets are already in inner order. Overwrite each after its last read.
+void forwardRoutedInplace(Block*,const Plan&);
 void reverseRouteFast(const Block*, Block* scratch, const Plan&);
 // Forward inner: gathers routed packets from lanes contiguous scratch planes
 // and writes 2K interleaved records. Streaming requires 64-byte output.
