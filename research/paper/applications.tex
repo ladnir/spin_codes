@@ -24,8 +24,18 @@ or $158$ million hashed OTs per second.
 The timing includes tree expansion, compression, and hashing both sender
 messages. It excludes initial setup, generation of the supplied
 base correlations, and network transport.
-Stationary mode instead retains tree seeds and refreshes a precomputed
-permutation bank. It produces $217.9$--$220.2$ million hashed OTs per second at
+
+We also time both parties together on one core, including local
+message exchange. At $K=2^{20}$, regular-noise Silent OT with Turbo
+SPIN takes $14.54$\,ms, or $72.1$ million hashed OTs per second.
+In the same build, BA-3 ($\sigma=8$) takes $84.16$\,ms and
+chosen-block RM~BAA takes $94.26$\,ms. BA-3 and Turbo SPIN each
+expand $128$ trees of $16{,}384$ leaves and send $61{,}568$ bytes.
+Table~\ref{tab:local-ot-pairs} also compares two libOTe revisions
+to measure the effect of the optimizations outside the BA encoder.
+
+Stationary mode retains tree seeds and refreshes a precomputed
+permutation bank. The sender alone produces $217.9$--$220.2$ million hashed OTs per second at
 $K=2^{15}$ to $2^{17}$, faster than regular mode at those sizes, and sends
 $5{,}000$ bytes per batch at every size from $K=2^{15}$, against
 $41$--$62$\,KB for regular mode.

@@ -10,7 +10,7 @@ benchmark, validate the original measurements or replay a distance proof.
 
 ## SPIN 0.4.5 on Peach, December 21–22
 
-All current SPIN rows use [95041074](https://github.com/ladnir/spin_codes/commit/950410742be39fb7b59d20bf009dc9f345b833f6).
+All Turbo SPIN results in the manuscript use [95041074](https://github.com/ladnir/spin_codes/commit/950410742be39fb7b59d20bf009dc9f345b833f6).
 The source archive SHA-256 is `75d7bcea712871fbb04eb5d84e25a8ce28c7531b44fdca002c809efd59d4ff85`.
 We pinned one thread to CPU 15 of a Ryzen 9 7950X with the userspace
 governor, a requested 4.5 GHz and boost disabled. All runs were serial.
@@ -103,6 +103,65 @@ The [consumer experiments](bench/consumers/README.md),
 [former PCS measurements](data/turbo_applications_20261221.json) and
 [intermediate PCS run](data/turbo_pcs_stream_20261221.json) document
 how the output layout changed before the 0.4.5 run.
+
+## Two local OT endpoints on one core
+
+The [driver](bench/local_ot_pairs/compare.cpp) times a complete repeated batch from
+fresh supplied base correlations to hashed outputs for both parties.
+A single process pinned to CPU 15 runs both endpoints over a local
+coproto socket. It awaits both in-place Silent OT calls, hashes both
+sender messages and the selected receiver message and packs the
+choices. All recurring local communication, including the interactive
+chosen-block seed exchange, is inside the clock. We exclude initial
+configuration, provisioning of base correlations, network transport
+and checking. The check compares every selected message in every
+warmup and timed batch. This timing differs from both the sender-only
+benchmark and the buffering-socket benchmark with separate clocks.
+
+The November libOTe revision that merged chosen-block support is
+[803e6763](https://github.com/osu-crypto/libOTe/commit/803e6763916563f6990a417a778cc8aaa40d63b8)
+with SPIN `f2010e03` (T128S19 at both sizes). The December build is
+`ee95bcf9` with Turbo SPIN `95041074`. Both use cryptoTools `f30c7e8d`,
+GCC 15.2 Release, VAES, AVX-512 and one worker per endpoint on the same
+core. The BA and binary RM code sources and noise configurator in
+`libOTe/Tools/BlkAccCode` and `libOTe/TwoChooseOne/ConfigureCode.h`
+are identical across these revisions. Their before/after timings
+measure the combined effect of the software changes around those
+codes. SPIN changes both the code and its integration.
+
+Each implementation keeps its own parameters. The CSV gives the noise
+vector length, partition count, leaves, supplied base counts and local
+socket bytes. The regular BA-3 and Turbo SPIN paths have the same
+tree geometry and base counts. BinaryBAA uses the Reed–Muller
+constituent, requests its own geometry and jointly samples a seed per
+batch. Neither the Golay encoding-only benchmark nor the projection
+in the chosen-block paper is an integrated OT baseline.
+
+To reproduce, create separate source directories `source` (November)
+and `../libreview/source` (December) relative to a clean campaign
+directory. Build each frontend with the flags above in
+`out/build/linux` using the Unix Makefiles generator. Place
+[link.py](bench/local_ot_pairs/link.py), [compare.cpp](bench/local_ot_pairs/compare.cpp),
+[locks](bench/locks) and [measure.sh](bench/local_ot_pairs/measure.sh)
+in the campaign directory. Create
+`bin/` and run `python3 link.py`. The driver hashes the old and
+current source snapshots (`old.tgz`, `oldspin.tgz`, `spin.tgz`) and
+cryptoTools (`ct.tgz`) alongside the binaries. Run
+`bash measure.sh check` and then `bash measure.sh`. Do not overlap runs.
+
+The [96 process records](data/local_ot_pairs_v045.csv) each summarize
+21 timed batches after five warmups. The three passes vary case order
+and reverse the build order on the second pass. The total is the
+median of the three process medians of elapsed time. Phase medians
+are separate. The final column identifies the original process CSV by
+SHA-256. All 2,496 batches in the timing campaign passed, including
+warmups. There were 16 additional six-batch smoke tests.
+
+The verified off-host archive `output/peach-ba-comparison/pair.tar.zst`
+(SHA-256 `8d2b7a5a4e51bb09af6e29888cc05c6f9ba1524a554314365be93b86e04c9ef8`) retains both sources, dependencies, build settings,
+generated code, libraries, binaries, scripts, samples, logs and manifest.
+The December build also uses the OT review archive above. Regenerate
+machine-specific paths and test data from the driver seeds.
 
 ## Historical campaigns
 

@@ -96,8 +96,8 @@ leaves as the generic coefficient-context loop.
 At $K=2^{20}$ the streaming stationary total is $6.930$\,ms, or $151.3$
 million hashed OTs per second, with $32$\,MiB of cached leaf seeds per party.
 
-For every entry in this subsection, we report the median
-of three process medians.
+For the sender-only and separately timed per-party results, we report
+the median of three process medians.
 Each process measures $101$ batches after five warmups. Stage medians need
 not sum to the median total. Every process median for total time lies within $3.0\%$ of the
 entry. The processes run serially on one Ryzen 9 7950X core
@@ -186,6 +186,79 @@ $K=2^{20}$ & 7.461 & 7.210 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\paragraph{Both Parties on One Core.}
+The original BA evaluation~\cite{KolesnikovEtAl2026BA} estimates
+recurring PCG throughput from encoding and AES expansion timings.
+The chosen-block evaluation~\cite{cryptoeprint:2026/1903} combines
+$22.810$\,ms for Golay encoding with the earlier $8$\,ms CPU expansion
+estimate to project $34$ million OTs per second. We instead run
+the available binary implementations in libOTe under one timer,
+from supplied base correlations to both parties' hashed outputs.
+The chosen-block implementation here uses RM, whereas the projection
+uses Golay.
+
+\begin{table}[!htbp]
+\centering
+\caption{Milliseconds for both Silent OT parties together on one
+core, including local communication. The November and December builds
+use the same BA-3 and chosen-block RM code. The SPIN rows compare
+the earlier encoder in November with Turbo SPIN in December.}
+\label{tab:local-ot-pairs}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{$2^{18}$ OTs} & \multicolumn{2}{c}{$2^{20}$ OTs} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Noise and code & Nov. & Dec. & Nov. & Dec. \\
+\midrule
+Regular, BA-3 ($\sigma=8$) & 10.55 & 8.85 & 89.68 & 84.16 \\
+Regular, BA-3 ($\sigma=32$) & 15.51 & 13.80 & 109.90 & 104.49 \\
+Regular, Chosen-block RM & 12.87 & 9.73 & 102.75 & 94.26 \\
+Regular, SPIN & 10.11 & 3.54 & 39.10 & 14.54 \\
+Stationary, BA-3 ($\sigma=8$) & 11.12 & 9.10 & 190.41 & 183.86 \\
+Stationary, BA-3 ($\sigma=32$) & 42.30 & 40.54 & 209.92 & 203.40 \\
+Stationary, Chosen-block RM & 11.16 & 9.10 & 95.22 & 89.73 \\
+Stationary, SPIN & 10.36 & 3.84 & 54.07 & 15.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:local-ot-pairs} uses libOTe revisions \texttt{803e6763}
+and \texttt{ee95bcf9}, with SPIN revisions \texttt{f2010e03} and
+\texttt{95041074}, respectively. We built both with GCC~15.2,
+VAES and AVX-512 and pinned both parties to CPU~15 on the same
+Ryzen host. Each entry is the median of three process medians.
+Each process runs five warmups followed by $21$ timed batches.
+The timer includes expansion, compression, local socket traffic,
+choice packing and hashing. We exclude setup, base provisioning,
+network transport and output checking. We checked every selected
+message after each batch. Unlike Table~\ref{tab:spin-ot}, we use
+a single clock across both parties, including the chosen-block
+protocol's exchange of fresh seed contributions.
+
+Each code uses its own noise parameters. At $2^{20}$ regular OTs,
+BA-3 and Turbo SPIN each use $128$ trees and $1792$ base OTs,
+while chosen-block RM uses $200$ trees and $2800$ base OTs.
+In stationary mode at this size, both BA-3 configurations use
+$2^{21}+48$ coordinates. This selects their general permutation
+routine instead of the specialized power-of-two routine. The
+comparisons reflect these implementation and parameter choices.
+The distance guarantees in Section~\ref{sec:implementation} concern
+the stated code lengths and setups.
+
+\paragraph{Effect of the libOTe Changes.}
+We optimized VAES tree expansion and output hashing in libOTe.
+To measure the combined effect of the changes outside the encoder,
+we hold the BA-3 implementation fixed. For $2^{20}$ regular OTs
+with $\sigma=8$, total time fell from $89.68$ to $84.16$\,ms ($6.2\%$).
+The final hashing and choice extraction step fell from $5.54$ to
+$2.58$\,ms. Switching to Turbo SPIN in the December build reduced
+the total further to $14.54$\,ms. This second change includes
+SPIN-specific optimizations. For example, the receiver clears the
+bit reserved for each choice as it writes the tree leaves, saving
+a separate pass over $32$\,MiB.
 
 \input{pcs}
 \input{flock}

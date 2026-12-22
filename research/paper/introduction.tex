@@ -124,10 +124,16 @@ $10\%$ relative distance. The comparison uses precomputed packet
 routes for Turbo SPIN and online permutations for BAA. At $K=2^{26}$, the largest certified length,
 the Turbo SPIN transpose takes $180$\,ms.
 
-In libOTe's regular-noise Silent OT path, the sender produces $2^{18}$
-hashed OTs in $1.299$\,ms, or $202$ million OTs per second on one core.
-This includes tree expansion, compression and hashing with a precomputed
-Turbo SPIN code. It excludes setup, base-correlation generation and
+\paragraph{From Encoding to Silent OT.}
+How much of the encoding speedup survives tree expansion and hashing?
+We optimized these steps in libOTe as well. In regular-noise Silent OT,
+the sender alone produces $2^{18}$ hashed OTs in $1.299$\,ms, or
+$202$ million per second on one core. Running both parties on that
+core, Turbo SPIN gives $2.50\times$ and $5.79\times$ the throughput
+of the fastest Block--Accumulate configuration we tested at $2^{18}$
+and $2^{20}$ OTs, respectively. We use the same libOTe build for all
+codes. The joint timing includes local message exchange. Both experiments
+start from supplied base correlations and exclude setup and network
 transport (Section~\ref{sec:spin-pcg}).
 
 \paragraph{How Much Prover Time Can We Save?}

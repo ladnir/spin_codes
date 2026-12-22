@@ -13,7 +13,9 @@ certified message lengths from 2^14 to 2^26 in steps of two exponents.
 the SPIN 0.4.5 measurements on Peach. The [encoder](data/turbo_forward_v045.json),
 [Silent OT](data/libote_turbo_ot_v045.json), [PCS and Flock](data/turbo_applications_v045.json)
 runs use one SPIN snapshot. The [store-policy controls](data/turbo_pcs_controls_v045.json)
-use the same executable as the main PCS run. The September Ligerito rows are retained.
+use the same executable as the main PCS run. The [joint OT comparison](data/local_ot_pairs_v045.csv)
+also includes a November libOTe build with an earlier SPIN encoder.
+The September Ligerito rows are retained.
 
 From the repository root, check the manuscript tables without running a benchmark.
 

@@ -198,6 +198,56 @@ def check_snapshot():
         assert f"{t[0]}, {t[1]} and {t[2]}" in prose
 
 
+
+def check_local_pairs():
+    """Each sample times both endpoints together, including local handoff."""
+    rows = samples("local_ot_pairs_v045.csv")
+    assert len(rows) == 96
+    groups = defaultdict(list)
+    for row in rows:
+        assert len(bytes.fromhex(row["raw_sha256"])) == 32
+        groups[row["noise"], row["code"], int(row["k"]), row["build"]].append(row)
+    results = table("applications_appendix.tex", "local-ot-pairs")
+    labels = {"ba8": r"BA-3 ($\sigma=8$)", "ba32": r"BA-3 ($\sigma=32$)",
+              "rm": "Chosen-block RM", "spin": "SPIN"}
+    for mode in ("regular", "stationary"):
+        for code, label in labels.items():
+            expected = []
+            for e in (18, 20):
+                for build in ("old", "current"):
+                    records = groups[mode, code, 2**e, build]
+                    assert sorted(int(r["process"]) for r in records) == [1, 2, 3]
+                    ms = median(int(r["total_ns"]) for r in records) / 1e6
+                    expected.append(f"{ms:.2f}")
+            assert results[mode.title() + ", " + label] == expected
+    for e in (18, 20):
+        geometry = ("n", "partitions", "leaves", "base_ot", "sent", "returned")
+        assert len({tuple(row[k] for k in geometry) for row in rows
+                    if row["noise"] == "regular" and row["code"] in ("ba8", "ba32", "spin")
+                    and row["build"] == "current" and int(row["k"]) == 2**e}) == 1
+
+    def ms(e, code, build="current", field="total_ns"):
+        return median(int(r[field]) for r in groups["regular", code, 2**e, build]) / 1e6
+
+    intro = (ROOT / "introduction.tex").read_text(encoding="utf-8")
+    abstract = (ROOT / "abstract.tex").read_text(encoding="utf-8")
+    appendix = " ".join((ROOT / "applications_appendix.tex").read_text(encoding="utf-8").split())
+    for e in (18, 20):
+        best = min(ms(e, code) for code in ("ba8", "ba32", "rm"))
+        assert best == ms(e, "ba8")
+        assert f"${best / ms(e, 'spin'):.2f}" + r"\times$" in intro
+    assert f"${ms(20, 'ba8') / ms(20, 'spin'):.2f}$ times" in abstract
+    assert f"${ms(20, 'spin'):.2f}" + r"$\,ms" in abstract
+    for field in ("total_ns", "hash_ns"):
+        before, after = (ms(20, "ba8", b, field) for b in ("old", "current"))
+        assert f"from ${before:.2f}$ to ${after:.2f}" + r"$\,ms" in appendix
+    for name, digest in [("compare.cpp", "d71a6959b27e4013499380dd50fea12bc9746ca7a4fe995f1ced57a2c2cd0389"),
+                         ("link.py", "ede41b454770359deb13af773763f648d3871bed24f3656ed1bfb056b345e78d"),
+                         ("measure.sh", "79b6fc73dc56ab290367bf3b3b1573aade9a91d09b7cd29c609c90b9351e165f")]:
+        source = (ROOT / "bench/local_ot_pairs" / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(source).hexdigest() == digest, name
+
+
 def check_application_claims():
     """Recompute headline numbers and the sequential proof-transfer comparison."""
     def data(name):
@@ -247,4 +297,5 @@ if __name__ == "__main__":
     check_followups()
     check_encoders()
     check_ot()
+    check_local_pairs()
     print("Turbo, Reed--Solomon and application tables agree with the saved measurements.")
