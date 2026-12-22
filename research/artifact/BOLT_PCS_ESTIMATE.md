@@ -44,8 +44,8 @@ At 512 MiB, a fresh comparison reduces expander time from 732.9903245 to
 330.9322805 ms and full commitment time from 1757.1455855 to 1341.6295525 ms.
 The same optimized binary commits 32 and 128 MiB in 63.0015895 and 307.7880395 ms.
 These replace the commitment components of the Flock projections as well:
-the current surrounding SPIN work plus unchanged shared-opening estimates gives
-228 and 983 ms. The historical input records are retained unchanged.
+the SPIN 0.4.5 surrounding prover measurements and unchanged shared-opening
+estimates give 228 and 966 ms. The historical input records are retained unchanged.
 
 Each timing is a median of six measured trials across two processes, with one
 excluded warmup per process. The order is baseline/optimized/optimized/baseline.
@@ -56,6 +56,19 @@ the three summary receipts. The Bolt worktree's `tools/standalone/X86_EXPANDER.m
 and `run-xor-comparison.py` document and reproduce the optimization campaign.
 The starting revision is `9b45089`; the optimization branch is
 `codex/bolt-x86-expander`, not yet a published upstream release.
+
+### What the timing comparison measures
+
+On the same core at 512 MiB, [Ligerito Fast100](../paper/data/ligerito_standalone.json)
+commits in 943 ms and the optimized Bolt-max build in 1342 ms.
+The measurements include hashing and use different coefficient fields.
+In the [earlier Bolt-max SHA-256 run](../paper/data/application_results.json)
+the XOR expander and RS syndrome encoding took 713 and 521 ms respectively.
+The optimized receipt above reports only expander and total commitment
+times. Combining its 331 ms with the earlier 521 ms would mix builds.
+The [standalone RS experiment](../paper/data/forward_rs_k20.json) expands
+16 MiB to 32 MiB over GF(2^128). It provides no direct ranking against
+the Bolt encoder.
 
 ## Communication model
 

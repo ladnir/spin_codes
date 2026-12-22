@@ -125,14 +125,16 @@ at higher prover cost.
 
 \paragraph{Comparison with Bolt.}
 \label{app:bolt-estimate}
-At the same $512$\,MiB input volume and on one core, the fastest measured
-Bolt-max commitment takes $1342$\,ms, compared with $194$\,ms for
-SPIN--Brakedown, a $6.93\times$ difference. Both are measured on the
-same host. Bolt~\cite{bolt26} encodes
-$2^{27}$ elements of $\F_{2^{32}}$; our input has $2^{32}$ Boolean entries.
-The comparison therefore matches input bytes, rather than polynomial
-dimension or coefficient field. It includes each implementation's code,
-layout, and commitment processing. The authors' public Bolt implementation
+On one core of the same host, committing to $512$\,MiB takes $1342$\,ms
+with our fastest Bolt-max build, $943$\,ms with Ligerito Fast100 and
+$194$\,ms with square SPIN--Brakedown. Bolt~\cite{bolt26} takes
+$2^{27}$ elements of $\F_{2^{32}}$, while the other two take $2^{32}$
+Boolean entries. Bolt itself uses RS to encode a short sketch of the
+input. The $6.93\times$ difference between the Bolt and SPIN commitment
+times includes the costs of data layout and hashing. These measurements
+do not rank the Bolt encoder against full-length RS.
+
+The authors' public Bolt implementation
 provides commitment but does not implement the complete opening prover.
 We optimized Bolt's x86 expander by specializing its $128$-symbol columns
 and replacing each heap accumulator with a fixed-size array.

@@ -213,6 +213,9 @@ def check_application_claims():
     apps = prose("applications.tex")
     appendix = prose("flock.tex")
     assert f"${fast['total_ms'] / square['total_ms']:.1f}$ times as long" in apps
+    opening_gap = fast["open_ms"] - square["open_ms"]
+    prover_gap = fast["total_ms"] - square["total_ms"]
+    assert f"${100 * opening_gap / prover_gap:.0f}" + r"\%$" in apps
     ratios = []
     for log in ("14", "16"):
         reference = baseline[log]["native-fast100"]
@@ -228,7 +231,9 @@ def check_application_claims():
 
     large = spin["flock"]["16"]
     other = baseline["16"]["native-fast100"]
-    saving = other["total_ms"] - large["total_ms"] - (large["verify_ms"] - other["verify_ms"])
+    prover_saving = other["total_ms"] - large["total_ms"]
+    assert f"${prover_saving:.1f}" + r"$\,ms" in apps
+    saving = prover_saving - (large["verify_ms"] - other["verify_ms"])
     extra_bits = 8 * (large["proof_bytes"] - other["proof_bytes"])
     for number, unit in ((extra_bits / (1000 * saving), "Mbit/s"),
                          (saving - extra_bits / 1e6, "ms"),

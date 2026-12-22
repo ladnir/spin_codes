@@ -6,8 +6,9 @@ proof systems. Pseudorandom correlation generators (PCGs) apply public
 generator matrices to expand sparse correlations into OT and VOLE
 correlations~\cite{bcgi18,bcg19pcg}. Code-based proof systems encode rows
 of large arrays, with distance supporting soundness~\cite{brakedown23,blaze25}.
-These applications need constant rate and linear distance, but also fast
-encoding, efficient transposed encoding, and regular memory access.
+For correlation generation we want a fast transposed encoder. For
+polynomial commitments we ask how much prover time we can save by
+using a fast binary code for the largest encoding step.
 
 Linear-time encoding near the Gilbert--Varshamov bound is already
 possible~\cite{drukIshai14}. At the lengths used in these applications,
@@ -122,12 +123,6 @@ transpose, compared with $2.09$\,ms for Turbo SPIN. All three target
 $10\%$ relative distance. The comparison uses precomputed packet
 routes for Turbo SPIN and online permutations for BAA. At $K=2^{26}$, the largest certified length,
 the Turbo SPIN transpose takes $180$\,ms.
-For forward encoding at $K=2^{20}$, we route each packet directly
-to its position in the output buffer. This implementation expands
-$16$\,MiB to $32$\,MiB in $2.04$\,ms. An optimized full-length RS
-encoder over $\F_{2^{128}}$ takes $16.62$\,ms on the same host and
-guarantees relative distance just over $50\%$ deterministically
-(Section~\ref{sec:implementation}).
 
 In libOTe's regular-noise Silent OT path, the sender produces $2^{18}$
 hashed OTs in $1.299$\,ms, or $202$ million OTs per second on one core.
@@ -135,16 +130,38 @@ This includes tree expansion, compression and hashing with a precomputed
 Turbo SPIN code. It excludes setup, base-correlation generation and
 transport (Section~\ref{sec:spin-pcg}).
 
-We use Turbo SPIN in a Brakedown-style
-PCS~\cite{brakedown23} and integrate it into Flock~\cite{flock26}.
-Standalone commitment and one opening of $512$\,MiB take $268$\,ms on one
-core. In separate runs on the same host, Flock with SPIN--Brakedown
+\paragraph{How Much Prover Time Can We Save?}
+Reed--Solomon codes combine high distance with algebraic structure
+that enables short evaluation proofs~\cite{ligerito25,blaze25}.
+What can a linear-time encoder save over an optimized RS encoder
+in practice? In a standalone comparison at $K=2^{20}$, Turbo SPIN
+expands $16$\,MiB to $32$\,MiB in $2.041$\,ms. Full-length RS over
+$\F_{2^{128}}$ takes $16.62$\,ms on the same host, or $8.15$ times
+as long. RS guarantees relative distance just
+over $50\%$ deterministically, compared with Turbo SPIN's $10\%$
+target under random setup (Section~\ref{sec:implementation}).
+
+Now suppose we optimize for prover time and can afford a large proof.
+To explore this setting, we use Turbo SPIN in a Brakedown-style
+polynomial commitment scheme (PCS)~\cite{brakedown23}
+that sends two linear combinations of the message rows in full.
+On one core, committing to $512$\,MiB and opening once takes $268$\,ms.
+In separate runs on the same host, Flock~\cite{flock26} with this PCS
 achieves $1.74$--$2.49\times$ the prover throughput of Flock with
-Ligerito~\cite{ligerito25}, with larger proofs and slower verification.
-At the larger workload, commitment and opening together take only
-$27\%$ of prover time. Most of the work now lies in Flock itself.
-Sections~\ref{sec:spin-pcs} and~\ref{sec:spin-flock}
-state the security targets, what they exclude, and the comparison scope.
+Ligerito~\cite{ligerito25}. At the larger workload, proof size rises
+from $0.4$ to $10.6$\,MiB and verification time from $28$ to $39$\,ms.
+Commitment and opening together account for $27\%$ of prover time
+in Flock with SPIN.
+
+Can we keep most of this speedup with smaller proofs?
+Blaze~\cite{blaze25} uses code switching to apply a second proof
+system to a smaller instance. Ligerito recursively commits to partial
+evaluations. Its authors also suggest using a repeat--accumulate--accumulate
+(RAA) code for the first encoding and RS thereafter~\cite[Appendix~B]{ligerito25}.
+The open question for SPIN is how cheaply one can make this transition
+after the initial encoding.
+Sections~\ref{sec:spin-pcs} and~\ref{sec:spin-flock} give the security
+targets and comparison scope.
 
 \ifsubmission\else
 \paragraph{Changes from Version 1.}
@@ -213,9 +230,8 @@ Linear encoding is a first-order cost in constant-overhead arguments
 a field-agnostic SNARK from linear-time encodable codes~\cite{brakedown23}.
 Other constructions use Expand--Accumulate~\cite{fieldEA24} or
 interleaved RAA with improved binary distance bounds~\cite{blaze25}.
-SPIN could also instantiate Blaze's generic code-switching framework, which
-gives asymptotically smaller proofs than our Brakedown-style PCS.
-Bolt uses sketched codes to reduce commitment cost~\cite{bolt26}.
+Bolt~\cite{bolt26} uses a sparse linear map to form a short sketch,
+then applies RS encoding to the sketch.
 ERA~\cite{era26} combines a fast encoder with a proximity protocol
 tailored to the code. Lightning~\cite{lightning26} trades relative
 distance for lower encoding cost. These designs illustrate how the

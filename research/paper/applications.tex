@@ -114,14 +114,17 @@ warmup. We exclude setup and input preparation. Appendix~\ref{app:pcs-details}
 describes allocation and serialization for each implementation and gives the
 Fast100 and Slim100 parameters.
 
-The large SPIN proofs reflect this PCS's explicit folded messages.
-Blaze's generic code-switching framework~\cite{blaze25} permits a theoretical
-composition with asymptotically smaller proofs; we do not instantiate or
-benchmark it here. Bolt-max~\cite{bolt26} provides a comparison at a
-similar proof size: its estimated $11.1$\,MiB is close to the longer-row
-SPIN configuration's measured $12.4$\,MiB. Its prover entry is a calibrated
-projection.
-Appendix~\ref{app:bolt-estimate} gives the accounting.
+The two provers do different work after commitment.
+Ligerito Fast100 spends $3389$\,ms on the opening alone. By sending
+both folded messages in full, square SPIN--Brakedown opens in
+$74.5$\,ms. This difference accounts for about $82\%$ of the gap in
+total prover time. Even within the SPIN commitment, hashing columns
+takes $128.1$\,ms, about twice the $64.5$\,ms spent encoding.
+
+Bolt-max~\cite{bolt26} provides a comparison at a similar proof size.
+Its estimated $11.1$\,MiB is close to the longer-row SPIN configuration's
+measured $12.4$\,MiB. Its prover entry combines a measured commitment
+with a projected opening (Appendix~\ref{app:bolt-estimate}).
 
 \subsection{Flock}
 \label{sec:spin-flock}
@@ -148,12 +151,12 @@ therefore depend heavily on speeding up the outer polynomial IOP.
 When communication dominates, Ligerito's smaller proof can outweigh
 the extra prover work.
 
-One direction is to use SPIN for the large initial commitment and
-reduce the remaining claims recursively before sending the final proof.
-Ligerito~\cite{ligerito25} recursively commits to smaller polynomials,
-and Blaze~\cite{blaze25} uses code switching. A recursive SPIN design
-would have to save enough communication to justify the additional prover
-work. We have not benchmarked this composition.
+The larger workload gives a concrete target for a hybrid design.
+With the SPIN commitment and the surrounding Flock computation fixed,
+a new opening protocol could add $243.8$\,ms of prover work before
+matching the measured prover time of Flock with Ligerito. Can code
+switching or recursive commitments bring proof size and verification
+time close to Ligerito's while retaining much of that saving?
 
 Both backends receive the applicable optimizations to arithmetic,
 workspace reuse, and witness processing. Prover time includes witness generation,
