@@ -116,25 +116,30 @@ The minimal accumulator instance also answers the logarithmic-outer-memory
 question of Bazzi, Mahdian, and Spielman~\cite{bms09} in the
 terminated-encoder interpretation of Appendix~\ref{sec:bms-question}.
 
-\paragraph{Implementation and Applications.}
+\paragraph{Transposed Encoding.}
+On one core, the precomputed Turbo SPIN transpose takes $2.09$\,ms at
+$K=2^{20}$ and $180$\,ms at $K=2^{26}$, the largest certified length.
 Near $K=2^{20}$, chosen-block Golay and Reed--Muller (RM)
-BAA~\cite{cryptoeprint:2026/1903} take $24.0$ and $27.7$\,ms for the
-transpose, compared with $2.09$\,ms for Turbo SPIN. All three target
-$10\%$ relative distance. The comparison uses precomputed packet
-routes for Turbo SPIN and online permutations for BAA. At $K=2^{26}$, the largest certified length,
-the Turbo SPIN transpose takes $180$\,ms.
+BAA~\cite{cryptoeprint:2026/1903} take $24.0$ and $27.7$\,ms on the
+same core. All three target $10\%$ relative distance. Turbo SPIN uses
+precomputed packet routes and BAA computes its permutations online.
 
 \paragraph{From Encoding to Silent OT.}
-How much of the encoding speedup survives tree expansion and hashing?
-We optimized these steps in libOTe as well. In regular-noise Silent OT,
-the sender alone produces $2^{18}$ hashed OTs in $1.299$\,ms, or
-$202$ million per second on one core. Running both parties on that
-core, Turbo SPIN gives $2.50\times$ and $5.79\times$ the throughput
-of the fastest Block--Accumulate configuration we tested at $2^{18}$
-and $2^{20}$ OTs, respectively. We use the same libOTe build for all
-codes. The joint timing includes local message exchange. Both experiments
+We integrated Turbo SPIN into libOTe and optimized tree expansion
+and output hashing. In regular-noise Silent OT, the sender alone
+produces $202$ million hashed OTs per second on one core in batches
+of $2^{18}$ and $158$ million in batches of $2^{20}$. Running both
+parties on that core, including local message exchange, gives $74.0$
+and $72.1$ million hashed OTs per second, respectively. Both experiments
 start from supplied base correlations and exclude setup and network
-transport (Section~\ref{sec:spin-pcg}).
+transport.
+
+In the same two-party experiment, Turbo SPIN achieves $2.50\times$
+the throughput of the fastest Block--Accumulate configuration we
+tested at $2^{18}$ OTs and $5.79\times$ at $2^{20}$. All codes use
+the same libOTe build. To measure the effect of changes outside the
+encoder, we also ran BA-3 in an earlier revision of libOTe
+(Section~\ref{sec:spin-pcg}).
 
 \paragraph{How Much Prover Time Can We Save?}
 Reed--Solomon codes combine high distance with algebraic structure
@@ -152,9 +157,11 @@ To explore this setting, we use Turbo SPIN in a Brakedown-style
 polynomial commitment scheme (PCS)~\cite{brakedown23}
 that sends two linear combinations of the message rows in full.
 On one core, committing to $512$\,MiB and opening once takes $268$\,ms.
-In separate runs on the same host, Flock~\cite{flock26} with this PCS
-achieves $1.74$--$2.49\times$ the prover throughput of Flock with
-Ligerito~\cite{ligerito25}. At the larger workload, proof size rises
+With this PCS, Flock~\cite{flock26} proves batches of $16{,}384$ and
+$65{,}536$ BLAKE3 compressions in $87$ and $328$\,ms, respectively.
+This gives $1.74$--$2.49\times$ the prover throughput of Flock with
+Ligerito~\cite{ligerito25} in separate runs on the same host.
+At the larger workload, proof size rises
 from $0.4$ to $10.6$\,MiB and verification time from $28$ to $39$\,ms.
 Commitment and opening together account for $27\%$ of prover time
 in Flock with SPIN.

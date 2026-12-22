@@ -19,11 +19,14 @@ family its minimum distance exceeds $0.11N$ with probability $1-o(1)$.
 We also verify that ordinary and transposed encoding each use at most
 $272N$ Boolean gates, with permutations implemented by wiring.
 
-\qquad In libOTe's regular-noise Silent OT, one core running both
-parties produces $2^{20}$ hashed OTs in $14.54$\,ms with Turbo SPIN,
-$5.79$ times the throughput of the fastest Block--Accumulate
-configuration we tested in the same build. This includes local message
-exchange and excludes setup, base correlations and network transport.
+\qquad With Turbo SPIN in libOTe's regular-noise Silent OT, the
+sender alone produces $202$ million hashed OTs per second on one
+core in batches of $2^{18}$. Running both parties on one core,
+we generate $2^{20}$ hashed OTs in $14.54$\,ms including local message
+exchange. This gives $5.79$ times the throughput of the fastest
+Block--Accumulate configuration we tested in the same build.
+Both timings exclude setup, base-correlation generation and network
+transport.
 
 \qquad We also use Turbo SPIN in a Brakedown-style polynomial commitment scheme
 and integrate it into Flock. Commitment and one opening of $512$\,MiB

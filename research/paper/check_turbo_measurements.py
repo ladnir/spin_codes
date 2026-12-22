@@ -232,7 +232,16 @@ def check_local_pairs():
     intro = (ROOT / "introduction.tex").read_text(encoding="utf-8")
     abstract = (ROOT / "abstract.tex").read_text(encoding="utf-8")
     appendix = " ".join((ROOT / "applications_appendix.tex").read_text(encoding="utf-8").split())
+    apps = (ROOT / "applications.tex").read_text(encoding="utf-8")
+    sender = json.loads((DATA / "libote_turbo_ot_v045.json").read_text(encoding="utf-8"))["results"]
     for e in (18, 20):
+        record = sender[f"reg_nt_{e}/sender"]["median_of_process_medians"]
+        sender_rate = f"${record['million_ot_per_s']:.0f}$"
+        joint_rate = f"${2**e / (1000 * ms(e, 'spin')):.1f}$"
+        assert all(sender_rate in text and joint_rate in text for text in (intro, apps))
+        assert f"${ms(e, 'spin'):.2f}" + r"$\,ms" in apps
+        if e == 18:
+            assert sender_rate in abstract
         best = min(ms(e, code) for code in ("ba8", "ba32", "rm"))
         assert best == ms(e, "ba8")
         assert f"${best / ms(e, 'spin'):.2f}" + r"\times$" in intro

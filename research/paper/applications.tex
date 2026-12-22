@@ -14,26 +14,36 @@ blocks to $2^{18}$ output blocks of $128$ bits in $0.501$\,ms after
 precomputation, about $524$ million correlation blocks per second on one
 core. This is the linear-encoding stage of OT generation. It excludes tree
 expansion and output hashing.
-We also integrate Turbo SPIN into libOTe's semi-honest Silent OT path
-\cite{bcg19tworound}. In regular-noise mode, the parties derive the full
-Turbo setup from a shared seed and expand fresh trees for each batch.
-At the certified length $K=2^{18}$, the sender takes $1.299$\,ms per batch
-with VAES and streaming (non-temporal) output stores, or $202$ million
-hashed OTs per second on one core. At $K=2^{20}$ it takes $6.655$\,ms,
-or $158$ million hashed OTs per second.
-The timing includes tree expansion, compression, and hashing both sender
-messages. It excludes initial setup, generation of the supplied
-base correlations, and network transport.
 
-We also time both parties together on one core, including local
-message exchange. At $K=2^{20}$, regular-noise Silent OT with Turbo
-SPIN takes $14.54$\,ms, or $72.1$ million hashed OTs per second.
-In the same build, BA-3 ($\sigma=8$) takes $84.16$\,ms and
-chosen-block RM~BAA takes $94.26$\,ms. BA-3 and Turbo SPIN each
-expand $128$ trees of $16{,}384$ leaves and send $61{,}568$ bytes.
-Table~\ref{tab:local-ot-pairs} also compares two libOTe revisions
-to measure the effect of the optimizations outside the BA encoder.
+\paragraph{Sender Computation.}
+We integrate Turbo SPIN into libOTe's semi-honest Silent OT
+protocol~\cite{bcg19tworound}. In regular-noise mode, the parties
+derive the full Turbo setup from a shared seed and expand fresh trees
+for each batch. With VAES and streaming output stores, the sender
+alone takes $1.299$\,ms at $K=2^{18}$ and $6.655$\,ms at $K=2^{20}$,
+or $202$ and $158$ million hashed OTs per second on one core.
+The timer includes tree expansion, compression and hashing both sender
+messages. All OT timings exclude initial setup, generation of the
+supplied base correlations and network transport.
 
+\paragraph{Both Parties.}
+We next run both parties on one core. With regular noise and a single
+timer covering both parties and local message exchange, Turbo SPIN
+takes $3.54$\,ms at $K=2^{18}$ and $14.54$\,ms at $K=2^{20}$.
+These times correspond to $74.0$ and $72.1$ million hashed OTs per
+second. In a separate experiment at $K=2^{20}$, timing each party
+individually with both parties' buffers resident gives $7.461$\,ms for
+the sender and $7.210$\,ms for the receiver (Table~\ref{tab:spin-ot}).
+
+\paragraph{Comparison with Block--Accumulate.}
+With the same joint timer at $K=2^{20}$, BA-3 ($\sigma=8$) takes
+$84.16$\,ms and chosen-block RM~BAA takes $94.26$\,ms. BA-3 and
+Turbo SPIN each expand $128$ trees of $16{,}384$ leaves and send
+$61{,}568$ bytes. Holding BA-3 fixed across two libOTe revisions,
+our changes outside the encoder reduced the joint time from $89.68$
+to $84.16$\,ms (Table~\ref{tab:local-ot-pairs}).
+
+\paragraph{Stationary Noise.}
 Stationary mode retains tree seeds and refreshes a precomputed
 permutation bank. The sender alone produces $217.9$--$220.2$ million hashed OTs per second at
 $K=2^{15}$ to $2^{17}$, faster than regular mode at those sizes, and sends
