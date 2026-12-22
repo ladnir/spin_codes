@@ -8,56 +8,101 @@ transposed and forward tables, including the external rows against the
 stage, throughput, per-party and transmission tables. It does not run a
 benchmark, validate the original measurements or replay a distance proof.
 
-## Measurements after the manuscript freeze
+## SPIN 0.4.5 on Peach, December 21–22
 
-The manuscript tables still describe the frozen build below. Two later runs on Peach supply the following updates.
-
-| Workload | Frozen build | Follow-up |
-| --- | ---: | ---: |
-| Regular Silent OT sender alone, 2¹⁸ OTs | 1.315 ms | 1.299 ms |
-| Regular Silent OT sender alone, 2²⁰ OTs | 6.881 ms | 6.655 ms |
-| Regular Silent OT receiver with both parties resident, 2²⁰ OTs | 9.239 ms | 7.210 ms |
-| Commitment and opening, 512 MiB square | 383.38 ms | 267.66 ms |
-| Commitment and opening, 512 MiB longer rows | 387.95 ms | 268.35 ms |
-
-The [Silent OT measurements](data/libote_turbo_ot_pr_20261221.json) use [libOTe ee95bcf9](https://github.com/osu-crypto/libOTe/commit/ee95bcf978b448945b9d9634f9b3b5f42dd90ead), its unmodified cryptoTools submodule and [SPIN 95041074](https://github.com/ladnir/spin_codes/commit/950410742be39fb7b59d20bf009dc9f345b833f6). The benchmark uses the standard Silent OT interface. The binary triple and OLE sessions have different outputs and timing boundaries. Use the `ots` loop in [measure.sh](bench/measure.sh) with the new frontend. All four digests matched. Each of 30 configurations ran in three serial processes with five warmups and 101 measured batches. Every paired batch passed verification. The off-host archive includes sources, dependencies, generated code, build and machine settings, executables, raw samples and checksums. Rebuild machine-specific paths and regenerate test inputs from the harness seeds. The run did not remeasure transmission bytes.
-
-The [PCS measurements](data/turbo_pcs_stream_20261221.json) recover the complete table fields from the [streaming inner kernel study](bench/consumers/STREAM.md). Each shape has two processes with seven verified proofs each. The one-lane adapter uses the Fresh output policy. This run predates the final SPIN commit. Both proof sizes and checksums match the earlier runs. Flock uses a separate two-lane integration, so these timings cannot update the Flock ratios.
-
-Before replacing the manuscript tables, rerun the standalone encoder and the two proof applications at the final pin. Recheck OT transmission counts and keep the independent comparison rows fixed. The paper's single-snapshot claim requires matching builds for all SPIN rows.
-
-## December 21 frozen build
-
-The manuscript's SPIN timings use the same source snapshot on Peach, a Ryzen 9 7950X with CPU 15 pinned at a requested 4.5 GHz, userspace governor and boost disabled. The archive SHA-256 is `229b1c782a58df8597908cd37a2c22427b83f535311373aade0471daa0cc5aa4`. This is a snapshot identifier, independent of the package version. The new default for generated AVX2 + GFNI is present, but these timings use the generated AVX-512 backend. We waited for builds and tests to finish before starting the serial timings.
-
-The [campaign driver](bench/measure.sh) records the exact commands and order of the three passes. It expects the campaign build tree, test logs and build status files. The five locks and affinity setting keep benchmarks serial. For independent runs on another host use its commands with the corresponding local paths and an idle core. The table checks use the compact data below.
+All current SPIN rows use [95041074](https://github.com/ladnir/spin_codes/commit/950410742be39fb7b59d20bf009dc9f345b833f6).
+The source archive SHA-256 is `75d7bcea712871fbb04eb5d84e25a8ce28c7531b44fdca002c809efd59d4ff85`.
+We pinned one thread to CPU 15 of a Ryzen 9 7950X with the userspace
+governor, a requested 4.5 GHz and boost disabled. All runs were serial.
+The external comparison measurements, including full-length RS, are unchanged.
+Run `python -B research/paper/build_application_tables.py --check` to
+check the generated application tables as well.
 
 | Measurement | Retained records |
 | --- | --- |
-| In-place transpose, seven certified lengths, four seeds in both orders | [56 process medians and checksums](data/turbo_transpose_20261221.csv) |
-| Encoder comparison, three lengths, cached forward and both transpose interfaces | [27 process medians](data/turbo_comparison_20261221.csv) |
-| Matched forward and transpose, setup time and memory | [12 sets of process medians](data/turbo_forward_20261221.json) |
-| Regular and stationary Silent OT | [Sender, receiver and stage totals](data/libote_turbo_ot_20261221.json) |
-| Standalone PCS and integrated Flock | [SPIN proof measurements](data/turbo_applications_20261221.json) |
-| One-lane PCS store-policy comparison | [Six controls](data/turbo_pcs_controls_20261221.json) |
+| In-place transpose, seven certified lengths, four seeds in both orders | [56 process medians and checksums](data/turbo_transpose_v045.csv) |
+| Encoder comparison, three lengths, cached forward and both transpose interfaces | [27 process medians](data/turbo_comparison_v045.csv) |
+| Matched forward and transpose, setup time and memory | [12 sets of process medians](data/turbo_forward_v045.json) |
+| Regular and stationary Silent OT | [Sender, receiver and stage totals](data/libote_turbo_ot_v045.json) |
+| Standalone PCS and integrated Flock | [SPIN proof measurements](data/turbo_applications_v045.json) |
+| One-lane PCS store-policy comparison | [Six controls](data/turbo_pcs_controls_v045.json) |
 
 ### Encoders
 
-Build the snapshot with GCC 15.2, CMake Release and `-DSPIN_TUNE=znver4`. Leave generated stages at AUTO. Link each of [forward.cpp](bench/forward.cpp), [cmp_bench.cpp](bench/cmp_bench.cpp) and [turbo_transpose_bench.cpp](bench/turbo_transpose_bench.cpp) with `g++ -O3 -DNDEBUG -std=gnu++20 -mtune=znver4 -Ispin/include` and the resulting libspin.a. The library tests and the five forward reference checks passed on Peach. The NEON test was skipped on x86. The matched forward run used streaming requests, including the generated cached scatter at the two smaller lengths. The cached forward comparison uses the staged path. At 2^20 the medians were 2.022 and 6.208 ms respectively. The seven-size sweep had a maximum absolute deviation of 3.39% among the eight process medians for each point.
+Build SPIN with GCC 15.2, CMake Release, `-DSPIN_TUNE=znver4` and automatic
+kernel selection. Peach uses generated AVX-512 assembly. Link
+[forward.cpp](bench/forward.cpp), [cmp_bench.cpp](bench/cmp_bench.cpp)
+and [turbo_transpose_bench.cpp](bench/turbo_transpose_bench.cpp) separately
+with `g++ -O3 -DNDEBUG -std=gnu++20 -mtune=znver4 -Ispin/include` and
+`build/libspin.a`. The library tests passed on x86, with NEON skipped.
+The scalar reference check covered three seeds and two policies at five sizes.
+
+At K = 2²⁰ the matched run took 2.041 ms forward, 2.059 ms for the
+separate-output transpose and 2.093 ms in place. The forward request
+uses the streaming interface. The cached request in the comparison
+harness takes a different path and took 6.224 ms. The independent
+four-seed in-place sweep gave 2.095 ms. The largest deviation of a
+process median from its size's median in that sweep was 5.69%.
 
 ### Silent OT
 
-Use libOTe `1acd63e3` and cryptoTools `f30c7e8d`, GCC 15.2 Release, VAES and AVX-512 enabled. Set `LIBOTE_SPIN_SOURCE` to the absolute path of the frozen spin directory and `SPIN_TUNE=znver4`. The build links its own SPIN target. The repository's libOTe pin is unchanged. The 90 serial runs cover 30 configurations with five warmups and 101 timed batches in each process. Each result is the median of three process medians. The maximum absolute deviation for total time was 5.46%. Initial correctness checks passed for every run, as did all batches in paired runs. All four fixed-seed digests matched December 1. Transmission counts are retained from that campaign. At 2^20, regular streaming sender compression took 3.204 ms in libOTe. Standalone timing with repeated buffers is a different workload.
+Use [libOTe ee95bcf9](https://github.com/osu-crypto/libOTe/commit/ee95bcf978b448945b9d9634f9b3b5f42dd90ead),
+cryptoTools `f30c7e8d`, GCC 15.2 Release, VAES and AVX-512 enabled,
+`SPIN_TUNE=znver4` and `LIBOTE_SPIN_SOURCE` pointing at the snapshot.
+The standard Silent OT interface uses the `ots` loop in [measure.sh](bench/measure.sh).
+Each of 30 configurations ran in three processes with five warmups and
+101 measured batches. The [original timing record](data/libote_turbo_ot_pr_20261221.json)
+supplies the process medians. The four fixed-seed digests matched the
+earlier build and every paired batch verified. At K = 2¹⁸ the regular
+sender alone took 1.299 ms and the stationary sender took 1.288 ms.
+These timings exclude base correlations and transport.
+
+[wire.py](bench/wire.py) relinks the same CMake frontend from
+`../libreview/source` with a counter after the buffering socket's
+`getOutbound()`. In each of 14 configurations the first batch used 24
+more bytes than each of the next five. The table reports those repeated
+counts. This separate check did not instrument the timed executable.
 
 ### Proof applications
 
-Build Hypercat `d45fee64` with Flock `375ec837`, Rust 1.96, Clang 21 and `HYPERCAT_SPIN_SOURCE` set to the same absolute spin directory. Use `HYPERCAT_SPIN_TUNE=znver4`, `CXXFLAGS=-march=znver4`, Rust target CPU znver4 for spin_pipeline, and native with 64-byte function alignment for hypercat-flock. Both integrations linked byte-identical SPIN archives. The original tests passed. The serial proof runs started after a quiet minute, with unrelated processes monitored during the suite. All 28 PCS proofs and 36 Flock proofs verified. The PCS table uses the original single-lane streaming request for comparability. Flock uses two lanes. The Ligerito, Bolt and RS measurements are unchanged. The larger Bolt–Flock projection now rounds to 966 ms when using the updated surrounding-prover time.
+Build Hypercat `d45fee64` with [the output-policy patch](bench/pcs_fresh.patch),
+Flock `375ec837`, Rust 1.96, Clang 21, `HYPERCAT_SPIN_SOURCE` pointing at
+the same snapshot, `HYPERCAT_SPIN_TUNE=znver4` and `CXXFLAGS=-march=znver4`.
+Use a znver4 Rust target for spin_pipeline and native with 64-byte function
+alignment for hypercat-flock. Both builds linked byte-identical SPIN archives.
 
-The [adapter patch](bench/pcs_fresh.patch) exposes the existing Fresh policy in a separate Hypercat benchmark build. The SPIN library is byte-identical to the one used above. We ran the same square and rectangular workflows twice per policy with seven timed trials per process. We reversed both case and policy order for the second pass. All 84 proofs verified and the checksums agreed across policies. Square proving took 383, 320 and 303 ms with streaming, cached and fresh-output requests. The corresponding longer-row totals were 387, 323 and 301 ms. The fresh-output control remains above November's 274 and 273 ms.
+The main run began after one quiet minute. All 28 one-lane PCS proofs
+with fresh output and all 36 two-lane Flock proofs verified. The table
+uses pooled medians of 14 and 18 trials per case, respectively.
+An independent policy comparison with the same PCS binary verified 84
+proofs and matched checksums within each shape. It reversed policy and
+shape order on the second pass. The fresh-output trials in that comparison
+are separate from the main run. The Bolt–Flock projections use the new
+surrounding-prover times and the original Bolt cost model.
 
-### Follow-up on the PCS and OT regressions
+### Reproduction and archive
 
-The [consumer experiments](bench/consumers/README.md) isolate output layout in Hypercat and expansion-buffer placement in libOTe. The [measurements](data/turbo_consumer_controls_20261221.json) use the frozen SPIN libraries. The paper tables above retain their original application builds.
+[measure045.sh](bench/measure045.sh) records the wire, encoder and proof
+commands. [controls045.sh](bench/controls045.sh) uses [locks](bench/locks)
+for the later policy comparison. These are campaign drivers. In the run
+directory they expect the binaries in `bin/`, the SPIN build and source
+archive, the scalar check log and the build exit codes in `build045.exit`
+and `wirebuild.exit`. Save the first driver's exit code in `measure045.exit`
+before the second. Run one driver at a time on an idle host.
+
+The verified off-host archives are `output/peach-pr-review-20261221/ot-review.tar.zst`
+(SHA-256 in the OT record) and `output/peach-final-v045/final045.tar.zst`
+(SHA-256 `2c49dd7142cc3c66f2104c013bd27e6a22d6d7c37b650344c7a9f7418afae53b`).
+They retain the sources, configuration, dependencies, generated code,
+executables, raw samples and manifests outside Git. Rebuild for local
+paths and regenerate test inputs from the harness seeds. The policy
+monitor recorded the archive checksum process after the driver exited.
+The main proof suite's monitor log was empty.
+
+The [consumer experiments](bench/consumers/README.md),
+[former PCS measurements](data/turbo_applications_20261221.json) and
+[intermediate PCS run](data/turbo_pcs_stream_20261221.json) document
+how the output layout changed before the 0.4.5 run.
 
 ## Historical campaigns
 

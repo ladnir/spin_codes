@@ -25,7 +25,7 @@ benchmark protocol are documented in the repository\repositorycite.
 We time construction of the code object
 separately from repeated calls. Full setup derives the route, the GL$(22)$ inner updates and the outer
 column scalars from two $64$-bit seeds. At $K=2^{16}$, $2^{18}$ and $2^{20}$
-it takes $0.90$, $3.6$ and $15.5$\,ms and occupies $1.16$, $4.64$ and
+it takes $0.93$, $3.6$ and $15.5$\,ms and occupies $1.16$, $4.64$ and
 $18.56$\,MiB. The transposed workspace occupies $2.0$, $8.1$ and
 $34$\,MiB. With separate output, the input and output buffers
 together add $3$, $12$ and $48$\,MiB. In-place encoding needs only
@@ -38,7 +38,7 @@ the $2K$-record input buffer, or $2$, $8$ and $32$\,MiB.
 Table~\ref{tab:ordinary-encoding} measures both directions of the
 same map in one build. The first two rows preserve the input and
 use separate output buffers. At $K=2^{20}$, forward encoding takes
-$1.7\%$ less than the separate-output transpose.
+$0.9\%$ less than the separate-output transpose.
 
 \begin{table}[tb]
 \centering
@@ -53,9 +53,9 @@ half of the input.}
 \toprule
 Operation & $K=2^{16}$ & $K=2^{18}$ & $K=2^{20}$ & $K=2^{22}$ \\
 \midrule
-Forward & 0.105 & 0.423 & 2.022 & 10.747 \\
-Transpose, separate & 0.108 & 0.440 & 2.057 & 10.825 \\
-Transpose, in place & 0.108 & 0.494 & 2.090 & 10.833 \\
+Forward & 0.105 & 0.423 & 2.041 & 10.749 \\
+Transpose, separate & 0.107 & 0.442 & 2.059 & 10.833 \\
+Transpose, in place & 0.107 & 0.495 & 2.093 & 10.845 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -126,7 +126,7 @@ There is no input copy or reset between calls. Expand--Convolute operates
 on the buffer left by the previous call, and Turbo SPIN uses its native
 in-place call, whose $K$ outputs overwrite the first half of its $2K$-record
 input; the other interfaces preserve their input. With a separate output and
-the input preserved, Turbo SPIN takes $0.108$, $0.436$ and $2.052$\,ms.
+the input preserved, Turbo SPIN takes $0.108$, $0.435$ and $2.053$\,ms.
 Table~\ref{tab:ordinary-encoding} repeats the transpose measurements
 alongside the streaming forward measurements.
 Code setup,
@@ -153,7 +153,7 @@ EC uses the conservative, weaker distance and margin target.}
 \toprule
 Encoder & Rate & $(\delta,\lambda)$ & $K\approx2^{16}$ & $K\approx2^{18}$ & $K\approx2^{20}$ \\
 \midrule
-Turbo SPIN & $1/2$ & $(0.10,58.36)$ & 0.109 & 0.493 & 2.088 \\
+Turbo SPIN & $1/2$ & $(0.10,58.36)$ & 0.108 & 0.494 & 2.087 \\
 Original BAA & $1/2$ & $(0.10,20)$ & -- & -- & ${\approx}32$ \\
 Chosen Golay BAA & $1/2$ & $(0.10,46.386)$ & 0.595 & 2.781 & 23.997 \\
 Chosen RM BAA & $1/2$ & $(0.10,47.093)$ & 0.866 & 3.807 & 27.660 \\
@@ -173,9 +173,9 @@ $40$ bits ($41.5$ bits at this size), with near-quadratic setup work
 \end{minipage}
 \end{table}
 
-Near $K=2^{20}$, Turbo SPIN takes $2.088$\,ms, versus
+Near $K=2^{20}$, Turbo SPIN takes $2.087$\,ms, versus
 $23.997$\,ms and $27.660$\,ms for chosen Golay and RM BAA, which take
-$11.5$ and $13.2$ times as long. The original rate-$1/2$ BAA implementation
+$11.5$ and $13.3$ times as long. The original rate-$1/2$ BAA implementation
 takes approximately $32$\,ms. The conservative EC profile takes
 $181.825$\,ms. At $K\approx2^{16}$ and $2^{18}$, chosen Golay BAA takes
 $5.5$ and $5.6$ times as long as Turbo SPIN.

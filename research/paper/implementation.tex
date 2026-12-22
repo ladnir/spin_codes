@@ -20,24 +20,24 @@ $\lambda$ is the Lean-checked ideal-setup failure margin in bits.}
 \toprule
 $K$ & Margin $\lambda$ & Time (ms) & ns/record \\
 \midrule
-$2^{14}$ & 64.25 & 0.0265 & 0.81 \\
-$2^{16}$ & 62.34 & 0.1072 & 0.82 \\
-$2^{18}$ & 60.36 & 0.4912 & 0.94 \\
-$2^{20}$ & 58.36 & 2.092 & 1.00 \\
-$2^{22}$ & 56.36 & 10.84 & 1.29 \\
-$2^{24}$ & 54.36 & 44.99 & 1.34 \\
-$2^{26}$ & 52.32 & 180.0 & 1.34 \\
+$2^{14}$ & 64.25 & 0.0266 & 0.81 \\
+$2^{16}$ & 62.34 & 0.1073 & 0.82 \\
+$2^{18}$ & 60.36 & 0.5007 & 0.96 \\
+$2^{20}$ & 58.36 & 2.095 & 1.00 \\
+$2^{22}$ & 56.36 & 10.83 & 1.29 \\
+$2^{24}$ & 54.36 & 44.98 & 1.34 \\
+$2^{26}$ & 52.32 & 179.9 & 1.34 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The measurements time the in-place transpose of the December~21, 2026 SPIN snapshot, built
-with GCC~15.2 and Zen~4 tuning, on one thread pinned to
-CPU~15, with four setup seeds, each run twice in opposite seed order.
+We built SPIN~0.4.5 (\texttt{95041074}) with GCC~15.2 and Zen~4 tuning.
+We timed the in-place transpose on one thread pinned to CPU~15.
+We ran four setup seeds twice, reversing their order on the second pass.
 Each process has five warmups, followed by $2001$ timed calls at
 $K\le2^{16}$ and $1001$, $301$, $101$, $31$, and $11$ at
 $K=2^{18},\ldots,2^{26}$. The entries are medians of eight process
-medians. The largest deviation from a reported median was $3.4\%$. The
+medians. The largest deviation from a reported median was $5.7\%$. The
 last column divides the time by the $2K$ input records. Input is not
 restored between calls. Buffers use SPIN's automatic memory policy, which
 requests huge pages for allocations of at least $16$\,MiB; the operating
@@ -46,11 +46,11 @@ system may decline. All runs are serial.
 \paragraph{Comparison with Other Transposed Encoders.}
 A second experiment compares encoders on the same core under a common
 timing protocol (Appendix~\ref{app:transposed-comparison-details}).
-At $K=2^{20}$ the in-place transpose takes $2.088$\,ms,
-within $0.5\%$ of Table~\ref{tab:turbo-performance}. At $K=2^{20}-64$,
+At $K=2^{20}$ the in-place transpose takes $2.087$\,ms,
+within $0.4\%$ of Table~\ref{tab:turbo-performance}. At $K=2^{20}-64$,
 chosen-block Golay and RM BAA take $23.997$ and $27.660$\,ms,
-or $11.5$ and $13.2$ times as long. Preserving the input and writing to a
-separate buffer takes $2.052$\,ms for Turbo SPIN. With that
+or $11.5$ and $13.3$ times as long. Preserving the input and writing to a
+separate buffer takes $2.053$\,ms for Turbo SPIN. With that
 interface the factors are $11.7$ and $13.5$.
 
 These ratios compare whole implementations. Chosen-block BAA and
@@ -75,7 +75,7 @@ transpose and routes packets into a scratch array. The second reads
 complete groups from that array and applies the outer transpose.
 At $K=2^{20}$ the routed payload alone fills the $32$\,MiB last-level
 cache available to the core. Between $K=2^{18}$ and $K=2^{20}$,
-the cost per input record rises from $0.94$ to $1.00$\,ns.
+the cost per input record rises from $0.96$ to $1.00$\,ns.
 
 In an earlier implementation we repeated both passes with
 the same memory accesses and non-temporal stores but omitted the encoder
@@ -93,12 +93,12 @@ buffer. The inner then reads the packets in order and updates them in
 place. This avoids gathering packets from scattered addresses while
 updating the recursive state. At $K=2^{20}$ the extra table occupies
 $2$\,MiB. With separate input and output buffers, forward encoding takes
-$2.022$\,ms and the transpose $2.057$\,ms in the same build.
+$2.041$\,ms and the transpose $2.059$\,ms in the same build.
 
 Table~\ref{tab:forward-rs} compares two ways to expand $16$\,MiB
 to $32$\,MiB. Turbo SPIN encodes $128$ binary messages in parallel.
 Full-length RS treats each $128$-bit record as one symbol of
-$\F_{2^{128}}$ and takes $8.22$ times as long.
+$\F_{2^{128}}$ and takes $8.15$ times as long.
 
 \begin{table}[tb]
 \centering
@@ -113,7 +113,7 @@ probability below $2^{-58.36}$ over ideal setup. The RS bound always holds.}
 \toprule
 Encoder & Time (ms) & Distance at least & Relative distance \\
 \midrule
-Turbo SPIN & 2.022 & $209{,}716$ & $>10\%$ \\
+Turbo SPIN & 2.041 & $209{,}716$ & $>10\%$ \\
 Full-length RS & 16.62 & $1{,}048{,}577$ & $>50\%$ \\
 \bottomrule
 \end{tabular}

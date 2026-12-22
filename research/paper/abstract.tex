@@ -5,7 +5,7 @@ routes four bits at a time. Across $128$ parallel binary instances,
 one destination lookup then routes a full $64$-byte cache line.
 On one Ryzen 9 7950X core, the precomputed transpose maps $2^{21}$
 $128$-bit blocks to $2^{20}$ blocks in $2.09$\,ms. Near this length,
-chosen-block Golay and Reed--Muller BAA take $11.5$ and $13.2$ times
+chosen-block Golay and Reed--Muller BAA take $11.5$ and $13.3$ times
 as long on the same core.
 
 \qquad We formally verify the rate and distance guarantees of both main
@@ -20,15 +20,15 @@ We also verify that ordinary and transposed encoding each use at most
 $272N$ Boolean gates, with permutations implemented by wiring.
 
 \qquad With Turbo SPIN, libOTe's regular-noise Silent OT sender
-produces $199$ million hashed OTs per second on one core at batch
+produces $202$ million hashed OTs per second on one core at batch
 size $2^{18}$. This includes tree expansion, compression and hashing,
 and excludes setup, base-correlation generation and transport.
 
 \qquad We also use Turbo SPIN in a Brakedown-style polynomial commitment scheme
 and integrate it into Flock. Commitment and one opening of $512$\,MiB
-take $383$\,ms on one core, with a 100-bit interactive fixed-matrix testing
+take $268$\,ms on one core, with a 100-bit interactive fixed-matrix testing
 target. This excludes code-setup failure, extraction, and Fiat--Shamir reductions.
 In separate measurements on the same host, Flock with SPIN--Brakedown
-achieves $1.74$--$2.48\times$ the prover throughput of Flock with Ligerito,
+achieves $1.74$--$2.49\times$ the prover throughput of Flock with Ligerito,
 with larger proofs and slower verification.\footnote{Generative AI tools were used extensively in this work.}
 \end{abstract}

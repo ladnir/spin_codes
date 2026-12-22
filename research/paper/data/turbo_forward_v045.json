@@ -1,0 +1,173 @@
+{
+  "campaign": "Turbo SPIN 2026-12-21/22 UTC",
+  "host": "Peach, Ryzen 9 7950X, CPU 15, userspace governor, boost disabled, 4.5 GHz cap",
+  "build": "GCC 15.2.0 Release SPIN_TUNE=znver4, generated AVX-512 assembly, default selection",
+  "method": "Three processes, each three warmups and 101 repeated online calls per mode. One separate construction per info process.",
+  "raw_log_sha256": "cb06b8988bf4ca08ea56a035990f9103d7b6cf4d96713edb2ee7f56ba19e156d",
+  "sha256": {
+    "forward.cpp": "a71fa6ed0c4490cedc96dcbc1b46d04302c7f03068acedcd76131e1475ec7b29",
+    "cmp_bench.cpp": "69ba1a74317bea6d50ae9940b442c0ee9cc2d07f8b22eaa3f5b22450150cfdd4",
+    "turbo_transpose_bench.cpp": "f6da19c49b6c17a77ece43b4ca267232ccf5af373a10f0fdf1141144fb481753",
+    "measure045.sh": "015c7d23db7edbb164ab3e5d6116388c29a83da072643328c341892468960c0f",
+    "bin/forward": "c119b307fcb3af203911fb553dadf7ca4ebf4d329226f242588086a15b91416f",
+    "bin/cmp_bench": "ab0fbba821c9c933a123b1c994da2148117364778ef1056e20c3749ea9b2842c",
+    "bin/turbo_transpose_bench": "76d98594231109d85996f1b8ba342df553c10afdd2c04e93258272ac1eb909d7",
+    "build/libspin.a": "a5fc130306b0f7c399fd892f2ab10adca127b25fb7e9df40a99801f921fd4786"
+  },
+  "reference_checks": [
+    "turbo,65536,check,reference_ok=3 seeds,2 policies",
+    "turbo,262144,check,reference_ok=3 seeds,2 policies",
+    "turbo,1048576,check,reference_ok=3 seeds,2 policies",
+    "turbo,1048704,check,reference_ok=3 seeds,2 policies",
+    "turbo,4194304,check,reference_ok=3 seeds,2 policies"
+  ],
+  "runs": [
+    {
+      "K": 65536,
+      "process": 1,
+      "setup_ms": 0.9769,
+      "setup_MiB": 1.1602,
+      "workspace_MiB": 2.0312,
+      "io_MiB": 3.0,
+      "tout_us": 107.04,
+      "tin_us": 107.681,
+      "fwd_us": 104.094,
+      "fwd_checksum": "4ea4f77d023c60a8"
+    },
+    {
+      "K": 65536,
+      "process": 2,
+      "setup_ms": 0.9344,
+      "setup_MiB": 1.1602,
+      "workspace_MiB": 2.0312,
+      "io_MiB": 3.0,
+      "tout_us": 106.659,
+      "tin_us": 107.16,
+      "fwd_us": 108.342,
+      "fwd_checksum": "4ea4f77d023c60a8"
+    },
+    {
+      "K": 65536,
+      "process": 3,
+      "setup_ms": 0.9323,
+      "setup_MiB": 1.1602,
+      "workspace_MiB": 2.0312,
+      "io_MiB": 3.0,
+      "tout_us": 106.85,
+      "tin_us": 106.629,
+      "fwd_us": 104.996,
+      "fwd_checksum": "4ea4f77d023c60a8"
+    },
+    {
+      "K": 262144,
+      "process": 1,
+      "setup_ms": 3.4398,
+      "setup_MiB": 4.6406,
+      "workspace_MiB": 8.125,
+      "io_MiB": 12.0,
+      "tout_us": 446.003,
+      "tin_us": 500.625,
+      "fwd_us": 426.447,
+      "fwd_checksum": "73d3f5d4bcf779d1"
+    },
+    {
+      "K": 262144,
+      "process": 2,
+      "setup_ms": 3.5907,
+      "setup_MiB": 4.6406,
+      "workspace_MiB": 8.125,
+      "io_MiB": 12.0,
+      "tout_us": 437.266,
+      "tin_us": 495.385,
+      "fwd_us": 422.549,
+      "fwd_checksum": "73d3f5d4bcf779d1"
+    },
+    {
+      "K": 262144,
+      "process": 3,
+      "setup_ms": 3.6076,
+      "setup_MiB": 4.6406,
+      "workspace_MiB": 8.125,
+      "io_MiB": 12.0,
+      "tout_us": 441.534,
+      "tin_us": 490.657,
+      "fwd_us": 420.064,
+      "fwd_checksum": "73d3f5d4bcf779d1"
+    },
+    {
+      "K": 1048576,
+      "process": 1,
+      "setup_ms": 14.8304,
+      "setup_MiB": 18.5625,
+      "workspace_MiB": 34.0,
+      "io_MiB": 48.0,
+      "tout_us": 2065.007,
+      "tin_us": 2088.851,
+      "fwd_us": 2040.651,
+      "fwd_checksum": "1f38b8cb9042ecb1"
+    },
+    {
+      "K": 1048576,
+      "process": 2,
+      "setup_ms": 15.9656,
+      "setup_MiB": 18.5625,
+      "workspace_MiB": 34.0,
+      "io_MiB": 48.0,
+      "tout_us": 2056.78,
+      "tin_us": 2095.543,
+      "fwd_us": 2049.257,
+      "fwd_checksum": "1f38b8cb9042ecb1"
+    },
+    {
+      "K": 1048576,
+      "process": 3,
+      "setup_ms": 15.5131,
+      "setup_MiB": 18.5625,
+      "workspace_MiB": 34.0,
+      "io_MiB": 48.0,
+      "tout_us": 2058.775,
+      "tin_us": 2092.598,
+      "fwd_us": 2033.798,
+      "fwd_checksum": "1f38b8cb9042ecb1"
+    },
+    {
+      "K": 4194304,
+      "process": 1,
+      "setup_ms": 64.4666,
+      "setup_MiB": 74.25,
+      "workspace_MiB": 130.0,
+      "io_MiB": 192.0,
+      "tout_us": 10817.109,
+      "tin_us": 10863.946,
+      "fwd_us": 10739.133,
+      "fwd_checksum": "bcfc37c8aadc133c"
+    },
+    {
+      "K": 4194304,
+      "process": 2,
+      "setup_ms": 63.05,
+      "setup_MiB": 74.25,
+      "workspace_MiB": 130.0,
+      "io_MiB": 192.0,
+      "tout_us": 10833.449,
+      "tin_us": 10840.563,
+      "fwd_us": 10759.001,
+      "fwd_checksum": "bcfc37c8aadc133c"
+    },
+    {
+      "K": 4194304,
+      "process": 3,
+      "setup_ms": 63.3755,
+      "setup_MiB": 74.25,
+      "workspace_MiB": 130.0,
+      "io_MiB": 192.0,
+      "tout_us": 10843.808,
+      "tin_us": 10845.322,
+      "fwd_us": 10748.621,
+      "fwd_checksum": "bcfc37c8aadc133c"
+    }
+  ],
+  "spin_snapshot_sha256": "75d7bcea712871fbb04eb5d84e25a8ce28c7531b44fdca002c809efd59d4ff85",
+  "spin_commit": "950410742be39fb7b59d20bf009dc9f345b833f6",
+  "concatenation": "forward-* files concatenated in lexical basename order"
+}

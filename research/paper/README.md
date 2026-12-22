@@ -10,10 +10,10 @@ certified message lengths from 2^14 to 2^26 in steps of two exponents.
 ## Version 2 measurements
 
 [Turbo performance and reproduction notes](TURBO_PERFORMANCE.md) describe
-the December 21 frozen SPIN build. The [encoder](data/turbo_forward_20261221.json),
-[Silent OT](data/libote_turbo_ot_20261221.json), [PCS and Flock](data/turbo_applications_20261221.json)
-runs use one SPIN snapshot. The [store-policy controls](data/turbo_pcs_controls_20261221.json)
-use a separate benchmark adapter. The September Ligerito rows are retained.
+the SPIN 0.4.5 measurements on Peach. The [encoder](data/turbo_forward_v045.json),
+[Silent OT](data/libote_turbo_ot_v045.json), [PCS and Flock](data/turbo_applications_v045.json)
+runs use one SPIN snapshot. The [store-policy controls](data/turbo_pcs_controls_v045.json)
+use the same executable as the main PCS run. The September Ligerito rows are retained.
 
 From the repository root, check the manuscript tables without running a benchmark.
 
@@ -23,8 +23,8 @@ python -B research/paper/build_application_tables.py --check
 ```
 
 The [RS measurements](data/forward_rs_k20.json) use the same Ryzen 9 7950X
-as the December 21 forward run. Both expand 16 MiB to 32 MiB. Full-length
-RS takes 16.62 ms against 2.022 ms for Turbo. The ordinary RS figure
+as the SPIN 0.4.5 forward run. Both expand 16 MiB to 32 MiB. Full-length
+RS takes 16.62 ms against 2.041 ms for Turbo. The ordinary RS figure
 averages two process medians of 51 calls. The prefix API rows check
 sensitivity to the input policy. The JSON preserves receipt hashes and
 the historical November Turbo result. The original RS binaries and raw

@@ -27,11 +27,11 @@ base-correlation generation, and network transport are excluded.}
 \toprule
 Timed work & $K=2^{18}$ & $K=2^{20}$ \\
 \midrule
-Tree expansion (ms) & 0.499 & 2.248 \\
-SPIN compression (ms) & 0.463 & 3.204 \\
-Hash both sender messages (ms) & 0.351 & 1.423 \\
-Total (ms) & 1.315 & 6.881 \\
-Million hashed OTs/s & 199.3 & 152.4 \\
+Tree expansion (ms) & 0.505 & 2.208 \\
+SPIN compression (ms) & 0.442 & 3.023 \\
+Hash both sender messages (ms) & 0.349 & 1.420 \\
+Total (ms) & 1.299 & 6.655 \\
+Million hashed OTs/s & 201.9 & 157.6 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -48,9 +48,9 @@ base-correlation generation, transport, and output consumption are untimed.
 The measured calls include routine allocation and local message enqueueing.
 Separate paired runs check OT correctness.
 
-With ordinary cached stores, totals are $1.365$ and $7.352$\,ms.
+With ordinary cached stores, totals are $1.320$ and $7.103$\,ms.
 Including an immediate sequential scan of the streaming outputs raises
-the totals to $1.551$ and $7.700$\,ms.
+the totals to $1.497$ and $7.478$\,ms.
 The tree expansion uses VAES for the internal and leaf levels of the GGM
 trees, and the hash forms and hashes each pair $(r, r\oplus\Delta)$ in one
 register. The fixed-seed output digests match those of the earlier libOTe campaign.
@@ -73,10 +73,10 @@ Initial setup, base-correlation generation, and network transport are excluded.}
 \toprule
 Timed work & Cached stores (ms) & Streaming stores (ms) \\
 \midrule
-Fresh leaves and padding & 0.351 & 0.325 \\
-Code refresh and compression & 0.845 & 0.683 \\
-Hash both sender messages & 0.361 & 0.350 \\
-Total & 1.554 & 1.359 \\
+Fresh leaves and padding & 0.354 & 0.323 \\
+Code refresh and compression & 0.842 & 0.611 \\
+Hash both sender messages & 0.362 & 0.350 \\
+Total & 1.557 & 1.288 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -93,36 +93,38 @@ timed; transport, transcript draining, and output consumption do not.
 The fresh-leaf pass runs eight independent AES chains of $512$-bit VAES
 instructions and keeps each tree's XOR sum in registers; it computes the same
 leaves as the generic coefficient-context loop.
-At $K=2^{20}$ the streaming stationary total is $7.466$\,ms, or $140.5$
+At $K=2^{20}$ the streaming stationary total is $6.930$\,ms, or $151.3$
 million hashed OTs per second, with $32$\,MiB of cached leaf seeds per party.
 
 For every entry in this subsection, we report the median
 of three process medians.
 Each process measures $101$ batches after five warmups. Stage medians need
-not sum to the median total. Every process median for total time lies within $5.5\%$ of the
+not sum to the median total. Every process median for total time lies within $3.0\%$ of the
 entry. The processes run serially on one Ryzen 9 7950X core
-at a requested $4.5$\,GHz with boost disabled. libOTe, cryptoTools, and
-the December~21 SPIN snapshot use GCC~15.2.0 with VAES and AVX-512 enabled.
+at a requested $4.5$\,GHz with boost disabled. We built libOTe
+(\texttt{ee95bcf9}), cryptoTools and SPIN~0.4.5 (\texttt{95041074})
+with GCC~15.2.0, VAES and AVX-512 enabled.
 Before timing, the harness initializes both endpoints and checks their OT
 outputs. In sender-only runs, it then releases the receiver's buffers.
 Separate paired runs check agreement across successive batches and code
-refreshes. At $K=2^{20}$, regular sender compression takes $3.204$\,ms
-inside libOTe, compared with $2.092$\,ms for the standalone transpose.
+refreshes. At $K=2^{20}$, regular sender compression takes $3.023$\,ms
+inside libOTe, compared with $2.095$\,ms for the standalone transpose.
 The former consumes newly expanded tree output. The latter repeatedly
 uses the same buffer.
 
-Streaming stores avoid filling the cache with the $8$\,MiB sender-output
-buffer at $K=2^{18}$. The largest measured change is in refresh and compression,
-which fall from $0.845$ to $0.683$\,ms. Including an immediate sequential scan of
-all output bytes raises the stationary streaming total to $1.595$\,ms, or
-$164.4$ million OTs per second; cached stores take $1.728$\,ms with the same
-scan. This scan is a memory-access control, not a downstream protocol
-benchmark. Streaming stores remain opt-in because the benefit depends on batch
-size and the consumer's access pattern.
+At $K=2^{18}$, the sender writes $8$\,MiB of output. With streaming
+stores, refresh and compression take $0.611$\,ms, compared with
+$0.842$\,ms with cached stores. Including an immediate sequential scan
+of all output bytes raises the streaming total to $1.573$\,ms, or
+$166.6$ million OTs per second. Cached stores take $1.720$\,ms with
+the same scan. This control measures the cost of reading the output
+once. The best store policy depends on how the consumer uses it.
 
 \paragraph{Batch Size and Communication.}
 Table~\ref{tab:spin-ot-sizes} compares the two modes across batch sizes.
-Stationary mode is faster than regular mode up to $K=2^{17}$. Its sender
+At $K=2^{18}$ the two sender rates differ by less than $1\%$.
+Stationary mode leads at smaller sizes and regular mode at $K=2^{20}$.
+The stationary sender
 transmits a fixed $5{,}000$ bytes per batch from $K=2^{15}$, the leaf
 messages for its $312$ trees, while regular mode's transmission grows with
 the tree depth. Regular mode also consumes $896$ to $1792$ base OTs per batch,
@@ -136,8 +138,9 @@ in regular mode.
 \begin{table}[!htbp]
 \centering
 \caption{Sender throughput and per-batch transmission, streaming stores.
-Bytes are those the sender transmits in one batch, excluding base
-correlations.}
+Bytes count one repeated sender batch, excluding base correlations.
+The first batch on a fresh buffering socket used $24$ additional bytes
+at every measured size in both modes.}
 \label{tab:spin-ot-sizes}
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}rrrrr@{}}
@@ -146,13 +149,13 @@ correlations.}
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
 $K$ & Regular & Stationary & Regular & Stationary \\
 \midrule
-$2^{13}$ & 149.0 & 210.9 & 32{,}896 & 5{,}384 \\
-$2^{14}$ & 169.1 & 215.0 & 36{,}992 & 5{,}128 \\
-$2^{15}$ & 188.1 & 217.8 & 41{,}088 & 5{,}000 \\
-$2^{16}$ & 197.0 & 219.9 & 45{,}184 & 5{,}000 \\
-$2^{17}$ & 201.1 & 219.6 & 49{,}280 & 5{,}000 \\
-$2^{18}$ & 199.3 & 192.8 & 53{,}376 & 5{,}000 \\
-$2^{20}$ & 152.4 & 140.5 & 61{,}568 & 5{,}000 \\
+$2^{13}$ & 147.4 & 209.6 & 32{,}896 & 5{,}384 \\
+$2^{14}$ & 170.7 & 215.8 & 36{,}992 & 5{,}128 \\
+$2^{15}$ & 186.8 & 217.9 & 41{,}088 & 5{,}000 \\
+$2^{16}$ & 195.2 & 220.2 & 45{,}184 & 5{,}000 \\
+$2^{17}$ & 199.1 & 219.8 & 49{,}280 & 5{,}000 \\
+$2^{18}$ & 201.9 & 203.6 & 53{,}376 & 5{,}000 \\
+$2^{20}$ & 157.6 & 151.3 & 61{,}568 & 5{,}000 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -165,8 +168,8 @@ runs than when measured alone.
 The receiver's work includes expansion,
 the in-place linear map, packing its choice bits, and hashing its selected
 messages. Transcript handoff, network latency, output checks and object
-destruction are excluded. In stationary mode the paired totals are $2.093$
-and $1.918$\,ms at $K=2^{18}$, and $9.162$ and $9.809$\,ms at $K=2^{20}$.
+destruction are excluded. In stationary mode the paired totals are $2.029$
+and $1.831$\,ms at $K=2^{18}$, and $8.175$ and $7.612$\,ms at $K=2^{20}$.
 
 \begin{table}[!htbp]
 \centering
@@ -178,8 +181,8 @@ network latency are excluded.}
 \toprule
 & Sender (ms) & Receiver (ms) \\
 \midrule
-$K=2^{18}$ & 1.959 & 1.743 \\
-$K=2^{20}$ & 8.723 & 9.239 \\
+$K=2^{18}$ & 1.923 & 1.602 \\
+$K=2^{20}$ & 7.461 & 7.210 \\
 \bottomrule
 \end{tabular}
 \end{table}

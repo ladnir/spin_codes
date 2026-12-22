@@ -1,0 +1,91 @@
+{
+  "campaign": "turbo-paper-v045",
+  "host": "Peach, Ryzen 9 7950X, CPU 15, userspace governor, boost disabled, 4.5 GHz cap",
+  "sources": {
+    "hypercat": "d45fee6426ba6da4def8ed3241e4d5cb61ed64f4",
+    "spin_codes": "950410742be39fb7b59d20bf009dc9f345b833f6",
+    "flock_optimized": "375ec837db9facf81f348002286e107347fc7727",
+    "adapter_sha256": "8d6eb1b5088f884c2420ff29b6c678d7711be061648796e8e4166597faceebd0",
+    "spin_snapshot_sha256": "75d7bcea712871fbb04eb5d84e25a8ce28c7531b44fdca002c809efd59d4ff85",
+    "pcs_binary_sha256": "bccd7cd699bee0750318d793b0906bce82e3457d083fd2d869a18f341fcecdea",
+    "flock_binary_sha256": "347cfa434e459bc9ba5baf2178a15721fe27c5aa28c21a287c83592cd676ca03",
+    "toolchain": [
+      "rustc 1.96.0 (ac68faa20 2026-05-25)",
+      "Ubuntu clang version 21.1.8 (++20251212115320+2078da43e25a-1~exp1~20251212115344.67)"
+    ]
+  },
+  "method": {
+    "pcs": "One lane, Fresh output, two processes of seven verified trials per shape, after one warmup in each. Pooled median. Shape order reversed between passes.",
+    "flock": "hypercat-flock spin (two lanes, independent binary testing fold per opening, legacy query sampler); two processes per workload, each 9 measured proofs after one excluded warmup; pooled median of 18. Every proof verified.",
+    "gating": "One quiet minute before the serial PCS and Flock suite. No unrelated process above 25% CPU in the samples taken during the suite."
+  },
+  "pcs": {
+    "k16-w1": {
+      "case": "square",
+      "samples": 14,
+      "total_ms": 268.233139,
+      "commit_ms": 193.6569705,
+      "open_ms": 74.529777,
+      "verify_ms": 13.7546875,
+      "encoding_ms": 64.484091,
+      "leaf_ms": 128.108677,
+      "parent_ms": 1.0445955,
+      "random_folds_ms": 64.0884825,
+      "query_openings_ms": 9.1518465,
+      "proof_bytes": 19080120,
+      "queries": 2045,
+      "leaves": 131072
+    },
+    "k18-w1": {
+      "case": "rect",
+      "samples": 14,
+      "total_ms": 268.6725345,
+      "commit_ms": 195.896272,
+      "open_ms": 72.8579295,
+      "verify_ms": 9.1385015,
+      "encoding_ms": 65.552025,
+      "leaf_ms": 126.0019825,
+      "parent_ms": 4.3408265,
+      "random_folds_ms": 65.753662,
+      "query_openings_ms": 3.818832,
+      "proof_bytes": 13039608,
+      "queries": 2045,
+      "leaves": 524288
+    }
+  },
+  "flock": {
+    "14": {
+      "total_ms": 86.6423725,
+      "verify_ms": 33.641226,
+      "witness_ms": 14.384784,
+      "commit_ms": 12.167318,
+      "zerocheck_ms": 40.1979205,
+      "lincheck_ms": 6.596494,
+      "open_ms": 13.2781725,
+      "compressions": 16384,
+      "proof_bytes": 6491860,
+      "samples": 18,
+      "september_rule_ms": 86.776618
+    },
+    "16": {
+      "total_ms": 327.563485,
+      "verify_ms": 38.878085999999996,
+      "witness_ms": 58.4615635,
+      "commit_ms": 51.2446105,
+      "zerocheck_ms": 158.598823,
+      "lincheck_ms": 23.593151,
+      "open_ms": 35.606536000000006,
+      "compressions": 65536,
+      "proof_bytes": 11073044,
+      "samples": 18,
+      "september_rule_ms": 327.8708135
+    }
+  },
+  "raw_sha256": {
+    "final.out": "b6f7cdddf2ddbcd059ef896f6dcbb6af2ec10e075a7299877377de2a6dc3ce08",
+    "flock-14-p1.csv": "21020fc9c8203219d553f147acd99dd8f8cdf2dab697e17bd85e234b97be49c2",
+    "flock-14-p2.csv": "a1c937f753e2f25efeeec4c5c29a5211648809c6e57ca3c790b55f966ea2a689",
+    "flock-16-p1.csv": "1df9499cd79a546c16b6a034a3240a3e8b4a584d3f308833229dccb82a68064f",
+    "flock-16-p2.csv": "2d41c3d47ae6cc59ec62cbcc9c9375b228be33a0b239b7c5db4827cc40f6a243"
+  }
+}

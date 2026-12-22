@@ -2,10 +2,10 @@
 
 ## Version 2
 
-See [Turbo performance](../paper/TURBO_PERFORMANCE.md) for the December 21
-frozen SPIN measurements. [Integrated PCS and Flock](../paper/data/turbo_applications_20261221.json)
-supply the SPIN rows. [PCS store controls](../paper/data/turbo_pcs_controls_20261221.json)
-measure the effect of changing only the output policy in a separate adapter build.
+See [Turbo performance](../paper/TURBO_PERFORMANCE.md) for the SPIN 0.4.5
+measurements. [Integrated PCS and Flock](../paper/data/turbo_applications_v045.json)
+supply the SPIN rows. [PCS store controls](../paper/data/turbo_pcs_controls_v045.json)
+measure the effect of changing only the output policy in the same executable.
 The Ligerito rows come from [standalone PCS](../paper/data/ligerito_standalone.json)
 and [September Flock](../paper/data/flock_integrated_20260929.json).
 [The implementation appendix](../paper/implementation_appendix.tex) describes

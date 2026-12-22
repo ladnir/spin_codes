@@ -16,7 +16,7 @@ BOLT_DATA = ROOT / "data" / "bolt_opening_projection.json"
 BOLT_COMMIT_DATA = ROOT / "data" / "bolt_x86_commitment.json"
 LIGERITO_DATA = ROOT / "data" / "ligerito_standalone.json"
 # Turbo SPIN receipt (PCS and Flock SPIN rows); keep the Ligerito and Bolt inputs fixed.
-TURBO_DATA = ROOT / "data" / "turbo_applications_20261221.json"
+TURBO_DATA = ROOT / "data" / "turbo_applications_v045.json"
 PATHS = {
     "encoding": "results/spin-brakedown/peach-paired/summary.json",
     "pcs": "results/spin-brakedown/peach-security/summary.json",

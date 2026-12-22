@@ -105,7 +105,9 @@ The historical directory name does not change that scope.
 
 The ordinary-encoding, standalone PCS, and Flock tables are mapped in
 [APPLICATION_RESULTS.md](APPLICATION_RESULTS.md). Their compact source data are
-in `paper/data/application_results.json` and `paper/data/turbo_applications_20261221.json`. Run
+in `paper/data/turbo_forward_v045.json`, `paper/data/application_results.json`
+and `paper/data/turbo_applications_v045.json`. Run
+`python -B paper/check_turbo_measurements.py` and
 `python -B paper/build_application_tables.py --check` to check the tables.
 
 The asterisked Bolt-max row in `tab:spin-pcs-standalone` is an amortized-limit

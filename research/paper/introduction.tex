@@ -124,22 +124,22 @@ routes for Turbo SPIN and online permutations for BAA. At $K=2^{26}$, the larges
 the Turbo SPIN transpose takes $180$\,ms.
 For forward encoding at $K=2^{20}$, we route each packet directly
 to its position in the output buffer. This implementation expands
-$16$\,MiB to $32$\,MiB in $2.02$\,ms. An optimized full-length RS
+$16$\,MiB to $32$\,MiB in $2.04$\,ms. An optimized full-length RS
 encoder over $\F_{2^{128}}$ takes $16.62$\,ms on the same host and
 guarantees relative distance just over $50\%$ deterministically
 (Section~\ref{sec:implementation}).
 
 In libOTe's regular-noise Silent OT path, the sender produces $2^{18}$
-hashed OTs in $1.315$\,ms, or $199$ million OTs per second on one core.
+hashed OTs in $1.299$\,ms, or $202$ million OTs per second on one core.
 This includes tree expansion, compression and hashing with a precomputed
 Turbo SPIN code. It excludes setup, base-correlation generation and
 transport (Section~\ref{sec:spin-pcg}).
 
 We use Turbo SPIN in a Brakedown-style
 PCS~\cite{brakedown23} and integrate it into Flock~\cite{flock26}.
-Standalone commitment and one opening of $512$\,MiB take $383$\,ms on one
+Standalone commitment and one opening of $512$\,MiB take $268$\,ms on one
 core. In separate runs on the same host, Flock with SPIN--Brakedown
-achieves $1.74$--$2.48\times$ the prover throughput of Flock with
+achieves $1.74$--$2.49\times$ the prover throughput of Flock with
 Ligerito~\cite{ligerito25}, with larger proofs and slower verification.
 At the larger workload, commitment and opening together take only
 $27\%$ of prover time. Most of the work now lies in Flock itself.

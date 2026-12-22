@@ -10,22 +10,22 @@ Flock use its forward encoder. We measure each integration separately.
 PCGs use the transposed encoder to compress pseudorandom tree outputs
 into correlation blocks. At rate $1/2$ and $K=2^{18}$, the standalone
 Turbo SPIN encoder (Table~\ref{tab:turbo-performance}) maps $2^{19}$ input
-blocks to $2^{18}$ output blocks of $128$ bits in $0.491$\,ms after
-precomputation, about $534$ million correlation blocks per second on one
+blocks to $2^{18}$ output blocks of $128$ bits in $0.501$\,ms after
+precomputation, about $524$ million correlation blocks per second on one
 core. This is the linear-encoding stage of OT generation. It excludes tree
 expansion and output hashing.
 We also integrate Turbo SPIN into libOTe's semi-honest Silent OT path
 \cite{bcg19tworound}. In regular-noise mode, the parties derive the full
 Turbo setup from a shared seed and expand fresh trees for each batch.
-At the certified length $K=2^{18}$, the sender takes $1.315$\,ms per batch
-with VAES and streaming (non-temporal) output stores, or $199$ million
-hashed OTs per second on one core; at $K=2^{20}$ it takes $6.881$\,ms,
-or $152$ million.
+At the certified length $K=2^{18}$, the sender takes $1.299$\,ms per batch
+with VAES and streaming (non-temporal) output stores, or $202$ million
+hashed OTs per second on one core. At $K=2^{20}$ it takes $6.655$\,ms,
+or $158$ million hashed OTs per second.
 The timing includes tree expansion, compression, and hashing both sender
 messages. It excludes initial setup, generation of the supplied
-base correlations, and network transport; it is local sender computation.
+base correlations, and network transport.
 Stationary mode instead retains tree seeds and refreshes a precomputed
-permutation bank. It produces $217.8$--$219.9$ million hashed OTs per second at
+permutation bank. It produces $217.9$--$220.2$ million hashed OTs per second at
 $K=2^{15}$ to $2^{17}$, faster than regular mode at those sizes, and sends
 $5{,}000$ bytes per batch at every size from $K=2^{15}$, against
 $41$--$62$\,KB for regular mode.
@@ -98,14 +98,14 @@ SPIN reuses a preallocated workspace, whereas Ligerito's internal
 allocations remain timed. It does not isolate an encoder-only substitution.
 The square SPIN shape has $R=K=2^{16}$; longer rows use
 $(R,K)=(2^{14},2^{18})$. Both encode to $1$\,GiB.
-For the square shape, SPIN takes $309$\,ms to commit and $75$\,ms to
-open, for $383$\,ms in total. The table retains the original streaming
-output request. With a hint that the output is cold, the same SPIN
-library proves in $303$\,ms (Appendix~\ref{app:pcs-details}).
-Longer rows reduce proof size by $31.7\%$ and take $388$\,ms.
+For the square shape, SPIN takes $193.7$\,ms to commit and $74.5$\,ms to
+open, with a median total of $268.2$\,ms. Longer rows reduce proof size
+by $31.7\%$ at nearly the same prover cost ($268.7$\,ms).
+Both shapes use the encoder's fresh-output hint to fill the matrix
+(Appendix~\ref{app:pcs-details}).
 Ligerito~\cite{ligerito25} provides much smaller proofs ($0.5$ versus
 $18.2$\,MiB for Fast100 against square SPIN) and faster verification,
-but its prover takes $4331$\,ms, about $11.3\times$ longer.
+but its prover takes $4331$\,ms, about $16.1$ times as long.
 
 These runs use one worker on the same Ryzen host, with boost disabled
 and a requested $4.5$\,GHz frequency. Each measured SPIN entry pools fourteen
@@ -135,14 +135,14 @@ Their conditional fixed-matrix error bounds sum to less than $2^{-102}$;
 composition with adaptive Flock claims still requires the extraction argument.
 
 For $16{,}384$ and $65{,}536$ BLAKE3-compression constraints, SPIN's measured
-prover times are $87$ and $329$\,ms, versus $215$ and $571$\,ms for Ligerito.
-These $2.48\times$ and $1.74\times$ speedups compare complete integrations
-measured in separate runs on the same host.
+prover times are $87$ and $328$\,ms, versus $215$ and $571$\,ms for Ligerito.
+The speedups of $2.49\times$ and $1.74\times$ use unrounded times for
+complete integrations measured separately on the same host.
 At the larger workload, SPIN's proof is $10.6$\,MiB and verification takes
 $39$\,ms, versus $0.4$\,MiB and $28$\,ms for Ligerito.
 
-At this size, SPIN commitment and opening together take $87.8$\,ms.
-The remaining $241.5$\,ms, or $73\%$ of prover time, goes to the
+At this size, SPIN commitment and opening together take $86.9$\,ms.
+The remaining $240.7$\,ms, or $73\%$ of prover time, goes to the
 surrounding Flock computation. Further gains in prover throughput
 therefore depend heavily on speeding up the outer polynomial IOP.
 When communication dominates, Ligerito's smaller proof can outweigh

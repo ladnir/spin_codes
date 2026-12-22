@@ -36,7 +36,7 @@ def check_encoders():
     bounds = table("turbo_spin.tex", "turbo-margins")
     deviations = []
     runs = defaultdict(list)
-    for row in samples("turbo_transpose_20261221.csv"):
+    for row in samples("turbo_transpose_v045.csv"):
         runs[int(row["K"])].append(row)
     assert len(times) == len(bounds) == len(runs) == 7
     for e, calls in zip(range(14, 27, 2), [2001, 2001, 1001, 301, 101, 31, 11]):
@@ -62,13 +62,13 @@ def check_encoders():
         if name != "Turbo SPIN":
             assert " & ".join([name, *cells]) in baseline, name
     modes = defaultdict(list)
-    for row in samples("turbo_comparison_20261221.csv"):
+    for row in samples("turbo_comparison_v045.csv"):
         modes[row["mode"], int(row["K"])].append(float(row["median_us"]) / 1000)
     assert len(modes) == 9 and all(len(v) == 3 for v in modes.values())
     assert comparison["Turbo SPIN"][-3:] == [
         f"{median(modes['tin', 2**e]):.3f}" for e in (16, 18, 20)]
-    fresh = json.loads((DATA / "turbo_forward_20261221.json").read_text(encoding="utf-8"))
-    for name in ("forward.cpp", "cmp_bench.cpp", "turbo_transpose_bench.cpp", "measure.sh"):
+    fresh = json.loads((DATA / "turbo_forward_v045.json").read_text(encoding="utf-8"))
+    for name in ("forward.cpp", "cmp_bench.cpp", "turbo_transpose_bench.cpp", "measure045.sh"):
         source = (ROOT / "bench" / name).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(source).hexdigest() == fresh["sha256"][name], name
     medians = {}
@@ -100,7 +100,7 @@ def check_encoders():
 
 
 def check_ot():
-    data = json.loads((DATA / "libote_turbo_ot_20261221.json").read_text(encoding="utf-8"))
+    data = json.loads((DATA / "libote_turbo_ot_v045.json").read_text(encoding="utf-8"))
     records = data["results"]
     deviations = []
     for key, record in records.items():
@@ -108,8 +108,8 @@ def check_ot():
         ms = record["median_of_process_medians"]["total_ms"]
         assert len(totals) == 3 and median(totals) == ms, key
         deviations.extend(abs(t / ms - 1) for t in totals)
-    assert max(deviations) <= 0.055
-    assert r"5.5\%" in (ROOT / "applications_appendix.tex").read_text(encoding="utf-8")
+    assert max(deviations) <= 0.030
+    assert r"3.0\%" in (ROOT / "applications_appendix.tex").read_text(encoding="utf-8")
 
     def run(config, phase="total_ms", party="sender", digits=3):
         x = records[config + "/" + party]["median_of_process_medians"][phase]
@@ -138,7 +138,7 @@ def check_ot():
 
 
 def check_followups():
-    """Keep measurements made after the freeze separate from the manuscript tables."""
+    """Check the earlier controls independently of the pinned campaign."""
     def receipt(name):
         return json.loads((DATA / (name + "_20261221.json")).read_text(encoding="utf-8"))
 
@@ -172,11 +172,19 @@ def check_followups():
 
 def check_snapshot():
     def receipt(name):
-        return json.loads((DATA / (name + "_20261221.json")).read_text(encoding="utf-8"))
+        return json.loads((DATA / (name + "_v045.json")).read_text(encoding="utf-8"))
 
     controls = receipt("turbo_pcs_controls")
     pin = receipt("turbo_forward")["spin_snapshot_sha256"]
     assert len(bytes.fromhex(pin)) == 32 and controls["spin_snapshot_sha256"] == pin
+    ot = receipt("libote_turbo_ot")
+    old_ot = json.loads((DATA / "libote_turbo_ot_pr_20261221.json").read_text(encoding="utf-8"))
+    assert ot["results"] == old_ot["results"] and ot["check_digests"] == old_ot["check_digests"]
+    assert ot["sources"]["spin"] == receipt("turbo_forward")["spin_commit"]
+    assert ot["sources"]["spin"] == receipt("turbo_applications")["sources"]["spin_codes"]
+    assert controls["binary_sha256"] == receipt("turbo_applications")["sources"]["pcs_binary_sha256"]
+    wire = (ROOT / "bench/wire.py").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(wire).hexdigest() == ot["sources"]["wire_probe_sha256"]
     for name in ("libote_turbo_ot", "turbo_applications"):
         assert receipt(name)["sources"]["spin_snapshot_sha256"] == pin
     patch = (ROOT / "bench/pcs_fresh.patch").read_bytes().replace(b"\r\n", b"\n")
@@ -190,9 +198,48 @@ def check_snapshot():
         assert f"{t[0]}, {t[1]} and {t[2]}" in prose
 
 
+def check_application_claims():
+    """Recompute headline numbers and the sequential proof-transfer comparison."""
+    def data(name):
+        return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+    def prose(name):
+        return " ".join((ROOT / name).read_text(encoding="utf-8").split())
+
+    spin = data("turbo_applications_v045.json")
+    baseline = data("application_results.json")["flock"]
+    square = spin["pcs"]["k16-w1"]
+    fast = data("ligerito_standalone.json")["rows"]["fast100"]
+    apps = prose("applications.tex")
+    appendix = prose("flock.tex")
+    assert f"${fast['total_ms'] / square['total_ms']:.1f}$ times as long" in apps
+    ratios = []
+    for log in ("14", "16"):
+        reference = baseline[log]["native-fast100"]
+        measured = spin["flock"][log]
+        ratio = reference["total_ms"] / measured["total_ms"]
+        ratios.append(f"${ratio:.2f}")
+        for text in (apps, appendix):
+            assert ratios[-1] + r"\times$" in text
+    for file in ("abstract.tex", "introduction.tex"):
+        text = prose(file)
+        assert ratios[1] + "$--" + ratios[0] + r"\times$" in text
+        assert f"${square['total_ms']:.0f}" + r"$\,ms" in text
+
+    large = spin["flock"]["16"]
+    other = baseline["16"]["native-fast100"]
+    saving = other["total_ms"] - large["total_ms"] - (large["verify_ms"] - other["verify_ms"])
+    extra_bits = 8 * (large["proof_bytes"] - other["proof_bytes"])
+    for number, unit in ((extra_bits / (1000 * saving), "Mbit/s"),
+                         (saving - extra_bits / 1e6, "ms"),
+                         (extra_bits / 1e5 - saving, "ms")):
+        assert f"${number:.0f}" + r"$\," + unit in appendix
+
+
 if __name__ == "__main__":
     check_snapshot()
+    check_application_claims()
     check_followups()
     check_encoders()
     check_ot()
-    print("Turbo, Reed--Solomon and Silent OT tables agree with the saved measurements.")
+    print("Turbo, Reed--Solomon and application tables agree with the saved measurements.")

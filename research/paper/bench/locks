@@ -1,0 +1,6 @@
+set -euo pipefail
+for lock in prindal-rs8-campaign prindal-addition-encoder-benchmark bare-spin-benchmark hypercat-benchmark hypercat-global-benchmark;do
+ exec {fd}>"/tmp/$lock.lock"
+ flock -n "$fd"
+done
+export RAYON_NUM_THREADS=1 FLOCK_VERIFY_THREADS=1 FLOCK_ALLCORE=0
