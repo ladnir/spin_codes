@@ -1,52 +1,56 @@
 \section{Introduction}
 \label{sec:introduction}
 
-Binary encoding is a major cost in correlation generators and code-based
-proof systems. Pseudorandom correlation generators (PCGs) apply public
-generator matrices to expand sparse correlations into OT and VOLE
-correlations~\cite{bcgi18,bcg19pcg}. Code-based proof systems encode rows
-of large arrays, with distance supporting soundness~\cite{brakedown23,blaze25}.
-For correlation generation we want a fast transposed encoder. For
-polynomial commitments we ask how much prover time we can save by
-using a fast binary code for the largest encoding step.
+A binary linear encoder can serve two roles in cryptography.
+Code-based polynomial commitments encode the rows of a large matrix
+and use the code's distance to check openings~\cite{brakedown23,blaze25}.
+Pseudorandom correlation generators (PCGs) use the transposed encoder
+to compress pseudorandom blocks into correlations for oblivious transfer
+(OT) and vector oblivious linear evaluation (VOLE)~\cite{bcgi18,bcg19pcg}.
+We seek fast implementations in both directions with provable
+distance guarantees at the lengths these applications use.
 
 Linear-time encoding near the Gilbert--Varshamov bound is already
-possible~\cite{drukIshai14}. At the lengths used in these applications,
-even a single permutation can be expensive. Routing one bit across
-$128$ parallel messages writes just $16$ bytes to each destination.
-Our goal is to route a whole cache line per lookup while retaining
-a provable distance bound.
+possible~\cite{drukIshai14}. In practice, even a single permutation
+can be expensive. Consider an implementation that processes $128$
+binary messages in parallel. Routing one bit from each message
+writes just $16$ bytes per destination. Grouping four consecutive
+bits into a packet lets one lookup route a full $64$-byte cache line.
+Can we keep a strong distance guarantee when those four bits
+always travel together?
 
 We call our codes \emph{Single-Permutation INterleaved} (SPIN).
-Our fastest construction, Turbo SPIN, groups four bits into one packet
-and uses short outer codes and a fixed-width recursive inner.
-At message length $K=2^{20}$, its precomputed transpose maps
-$32$\,MiB to $16$\,MiB in $2.09$\,ms on one Ryzen 9 7950X core.
-At this length we prove in Lean that the probability of relative
-distance at most $0.10$ is below $2^{-58.36}$ over ideal random setup.
+Our fastest construction, Turbo SPIN, routes four-bit packets
+and has rate $1/2$.
+At message length $K=2^{20}$, it encodes $16$\,MiB into $32$\,MiB
+in $2.04$\,ms on one Ryzen 9 7950X core. Its in-place transpose
+maps $32$\,MiB to $16$\,MiB in $2.09$\,ms. Both use precomputed
+routes. At this length we prove in Lean that the probability of
+relative distance at most $0.10$ is below $2^{-58.36}$ over ideal
+random setup.
 
 For an admissible output length $N$, a SPIN encoder has the form
 \begin{equation}
   E_N := I_N\circ\Pi_N\circ O_N.
   \label{eq:intro-spin-composition}
 \end{equation}
-The outer $O_N$ maps a $K$-bit message to $N$ intermediate bits.
-The permutation $\Pi_N$ reorders them, and the recursive linear
-inner $I_N$ preserves length.
-The outer spreads a single nonzero message bit across its block.
-Block shuffles, a transpose, and region shuffles compose to one global
-permutation $\Pi_N$ that spreads these bits across the input to $I_N$.
+The outer encoder $O_N$ maps a $K$-bit message to $N$ intermediate
+bits, one group at a time. A single permutation $\Pi_N$ distributes
+the bits of each group across the input to the length-preserving
+recursive inner encoder $I_N$. In our two main constructions, we
+obtain this permutation by shuffling within groups, transposing the
+array of packets and shuffling within each resulting region.
 
 \subsection{Results and Approach}
 
 \paragraph{Routing a Cache Line at a Time.}
-Turbo SPIN encodes short Reed--Solomon (RS) rows, randomizes $32$-bit
-columns, and sends one four-bit packet from each outer group to each
-region of the inner input. We evaluate $128$ binary instances
-in parallel, so each packet occupies $64$ bytes. One destination lookup
-then suffices to write a full cache line. The transpose computes each
-packet and writes it directly to its destination. This reduces the
-number of destinations from $N$ to $N/4$ while moving the same payload.
+Turbo SPIN encodes each group of $128$ input bits using eight short
+Reed--Solomon (RS) rows. It randomizes the resulting $32$-bit columns
+and splits each column into eight four-bit packets. The group sends
+one packet to each of $64$ regions. In the transposed encoder the route
+runs in reverse. As the inner transpose produces each packet, it writes
+the packet directly to its outer group. This reduces the number of
+destination lookups from $N$ to $N/4$ for the same payload.
 
 Grouping bits changes the distance analysis. Mark four positions in
 one outer group. If they lie in one packet, they all reach the same
@@ -54,8 +58,7 @@ region. If they lie in four packets, they reach four distinct regions.
 Consequently the total bit weight alone cannot describe how the route
 spreads a word. Our analysis counts which packets are nonzero and
 what values they carry.
-Turbo SPIN has rate $1/2$.
-At each $K=2^{14},2^{16},\ldots,2^{26}$, its relative distance exceeds
+At each $K=2^{14},2^{16},\ldots,2^{26}$, Turbo SPIN's relative distance exceeds
 $0.10$ except with probability below $2^{-52}$ over ideal setup.
 
 \paragraph{Scalable SPIN.}
@@ -117,12 +120,16 @@ question of Bazzi, Mahdian, and Spielman~\cite{bms09} in the
 terminated-encoder interpretation of Appendix~\ref{sec:bms-question}.
 
 \paragraph{Transposed Encoding.}
-On one core, the precomputed Turbo SPIN transpose takes $2.09$\,ms at
-$K=2^{20}$ and $180$\,ms at $K=2^{26}$, the largest certified length.
-Near $K=2^{20}$, chosen-block Golay and Reed--Muller (RM)
-BAA~\cite{cryptoeprint:2026/1903} take $24.0$ and $27.7$\,ms on the
-same core. All three target $10\%$ relative distance. Turbo SPIN uses
-precomputed packet routes and BAA computes its permutations online.
+The precomputed Turbo SPIN transpose takes $2.09$\,ms at $K=2^{20}$
+and $180$\,ms at $K=2^{26}$, the largest certified length.
+For comparison, we timed two Block--Accumulate--Accumulate (BAA)
+codes~\cite{cryptoeprint:2026/1903} on the same core. Near $K=2^{20}$,
+chosen-block Golay and Reed--Muller (RM) BAA take $24.0$ and
+$27.7$\,ms, respectively. All three target $10\%$
+relative distance. BAA computes its permutations online. Turbo SPIN
+stores the transpose routes in $4$\,MiB of tables at $K=2^{20}$.
+The full setup takes $15.5$\,ms and occupies $18.6$\,MiB
+(Section~\ref{sec:implementation}).
 
 \paragraph{From Encoding to Silent OT.}
 We integrated Turbo SPIN into libOTe and optimized tree expansion
@@ -137,44 +144,46 @@ transport.
 In the same two-party experiment, Turbo SPIN achieves $2.50\times$
 the throughput of the fastest Block--Accumulate configuration we
 tested at $2^{18}$ OTs and $5.79\times$ at $2^{20}$. All codes use
-the same libOTe build. To measure the effect of changes outside the
-encoder, we also ran BA-3 in an earlier revision of libOTe
-(Section~\ref{sec:spin-pcg}).
+the same libOTe build. We also measured the effect of our libOTe
+changes outside the encoder. With BA-3 ($\sigma=8$) held fixed,
+two-party time at $2^{20}$ OTs fell by $6.2\%$ (Section~\ref{sec:spin-pcg}).
 
 \paragraph{How Much Prover Time Can We Save?}
 Reed--Solomon codes combine high distance with algebraic structure
 that enables short evaluation proofs~\cite{ligerito25,blaze25}.
-What can a linear-time encoder save over an optimized RS encoder
-in practice? In a standalone comparison at $K=2^{20}$, Turbo SPIN
-expands $16$\,MiB to $32$\,MiB in $2.041$\,ms. Full-length RS over
-$\F_{2^{128}}$ takes $16.62$\,ms on the same host, or $8.15$ times
-as long. RS guarantees relative distance just
-over $50\%$ deterministically, compared with Turbo SPIN's $10\%$
-target under random setup (Section~\ref{sec:implementation}).
+How much faster can we encode if we accept a lower distance?
+In a standalone comparison at $K=2^{20}$,
+Turbo SPIN expands $16$\,MiB to $32$\,MiB in $2.041$\,ms. Optimized
+full-length RS over $\F_{2^{128}}$ takes $16.62$\,ms on the same
+host, or $8.15$ times as long. RS guarantees relative distance just
+over $50\%$ deterministically. Turbo SPIN targets $10\%$ under random
+setup (Section~\ref{sec:implementation}).
 
-Now suppose we optimize for prover time and can afford a large proof.
-To explore this setting, we use Turbo SPIN in a Brakedown-style
-polynomial commitment scheme (PCS)~\cite{brakedown23}
-that sends two linear combinations of the message rows in full.
-On one core, committing to $512$\,MiB and opening once takes $268$\,ms.
+Suppose we optimize for prover time and can afford a large proof.
+We use Turbo SPIN in a Brakedown-style polynomial commitment scheme
+(PCS)~\cite{brakedown23} that sends two linear combinations of the
+message rows in full. On one core, commitment and one opening of
+$512$\,MiB take $268$\,ms. Encoding accounts for $64.5$\,ms of this
+time and column hashing for $128.1$\,ms.
 With this PCS, Flock~\cite{flock26} proves batches of $16{,}384$ and
 $65{,}536$ BLAKE3 compressions in $87$ and $328$\,ms, respectively.
 This gives $1.74$--$2.49\times$ the prover throughput of Flock with
 Ligerito~\cite{ligerito25} in separate runs on the same host.
-At the larger workload, proof size rises
-from $0.4$ to $10.6$\,MiB and verification time from $28$ to $39$\,ms.
+At the larger workload, switching from Ligerito to SPIN increases
+proof size from $0.4$ to $10.6$\,MiB and verification time
+from $28$ to $39$\,ms.
 Commitment and opening together account for $27\%$ of prover time
 in Flock with SPIN.
 
-Can we keep most of this speedup with smaller proofs?
+Two approaches suggest how to reduce communication.
 Blaze~\cite{blaze25} uses code switching to apply a second proof
 system to a smaller instance. Ligerito recursively commits to partial
 evaluations. Its authors also suggest using a repeat--accumulate--accumulate
 (RAA) code for the first encoding and RS thereafter~\cite[Appendix~B]{ligerito25}.
-The open question for SPIN is how cheaply one can make this transition
-after the initial encoding.
-Sections~\ref{sec:spin-pcs} and~\ref{sec:spin-flock} give the security
-targets and comparison scope.
+How much of the prover speedup would survive if we used Turbo SPIN
+for the first encoding and switched to RS for the smaller instances?
+We leave this question open. Sections~\ref{sec:spin-pcs}
+and~\ref{sec:spin-flock} give the security targets and comparison scope.
 
 \ifsubmission\else
 \paragraph{Changes from Version 1.}

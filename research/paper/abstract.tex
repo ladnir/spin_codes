@@ -1,38 +1,38 @@
 \begin{abstract}
 We introduce Single-Permutation INterleaved (SPIN) codes for fast
-encoding in correlation generation and proof systems. Turbo SPIN
-routes four bits at a time. Across $128$ parallel binary instances,
-one destination lookup then routes a full $64$-byte cache line.
-On one Ryzen 9 7950X core, the precomputed transpose maps $2^{21}$
-$128$-bit blocks to $2^{20}$ blocks in $2.09$\,ms. Near this length,
-chosen-block Golay and Reed--Muller BAA take $11.5$ and $13.3$ times
-as long on the same core.
+ordinary and transposed encoding of binary messages. Turbo SPIN groups
+four bits into a packet. Across $128$ parallel messages, one lookup
+routes a full $64$-byte cache line. With precomputed routes on one
+Ryzen 9 7950X core, Turbo SPIN encodes $16$\,MiB into $32$\,MiB in
+$2.04$\,ms. Its transpose maps $32$\,MiB to $16$\,MiB in $2.09$\,ms.
+On the same core at comparable lengths, the Block--Accumulate--Accumulate
+transposes with chosen Golay and Reed--Muller blocks take $11.5$ and
+$13.3$ times as long using online permutations.
 
-\qquad We formally verify the rate and distance guarantees of both main
-constructions in Lean~4. For Turbo SPIN at each message length
-$K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$, every setup gives rate $1/2$.
-Under ideal random setup, the probability that relative distance is at most
-$0.10$ is below $2^{-52}$ at each length. Lean checks the numerical
-certificates for all seven bounds. Our asymptotic construction, Scalable
-SPIN, has rate $1/2$ for every setup. At the output lengths $N$ of this
-family its minimum distance exceeds $0.11N$ with probability $1-o(1)$.
-We also verify that ordinary and transposed encoding each use at most
-$272N$ Boolean gates, with permutations implemented by wiring.
+\qquad We prove rate and distance guarantees for two constructions
+in Lean~4. Both have rate $1/2$ for every setup. For Turbo SPIN at
+each message length $K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$,
+the probability of relative distance at most $0.10$ is below $2^{-52}$
+over ideal random setup. Lean checks all seven numerical certificates.
+For Scalable SPIN, relative distance exceeds $0.11$ with probability
+$1-o(1)$ as the native codeword length $N$ grows. We also verify
+that its encoder and transpose each admit a circuit of at most
+$272N$ Boolean gates with free wiring.
 
-\qquad With Turbo SPIN in libOTe's regular-noise Silent OT, the
-sender alone produces $202$ million hashed OTs per second on one
-core in batches of $2^{18}$. Running both parties on one core,
-we generate $2^{20}$ hashed OTs in $14.54$\,ms including local message
-exchange. This gives $5.79$ times the throughput of the fastest
-Block--Accumulate configuration we tested in the same build.
-Both timings exclude setup, base-correlation generation and network
-transport.
+\qquad In libOTe's regular-noise Silent OT, the Turbo SPIN sender
+alone produces $202$ million hashed OTs per second on one core in
+batches of $2^{18}$. Running both parties on one core, we generate
+$2^{20}$ hashed OTs in $14.54$\,ms including local message exchange.
+This gives $5.79$ times the throughput of the fastest Block--Accumulate
+configuration we tested in the same build. Both timings exclude setup,
+base-correlation generation and network transport.
 
-\qquad We also use Turbo SPIN in a Brakedown-style polynomial commitment scheme
-and integrate it into Flock. Commitment and one opening of $512$\,MiB
-take $268$\,ms on one core, with a 100-bit interactive fixed-matrix testing
-target. This excludes code-setup failure, extraction, and Fiat--Shamir reductions.
-In separate measurements on the same host, Flock with SPIN--Brakedown
-achieves $1.74$--$2.49\times$ the prover throughput of Flock with Ligerito,
-with larger proofs and slower verification.\footnote{Generative AI tools were used extensively in this work.}
+\qquad To study prover speed when large proofs are affordable, we use
+Turbo SPIN in a Brakedown-style polynomial commitment scheme that sends
+folded messages in full. Commitment and one opening of $512$\,MiB take
+$268$\,ms on one core. The 100-bit target applies to the interactive
+test of a fixed matrix, conditional on the code meeting its distance
+bound. It excludes extraction and Fiat--Shamir reductions. In separate runs on the same host, Flock with
+SPIN--Brakedown achieves $1.74$--$2.49\times$ the prover throughput of
+Flock with Ligerito, with larger proofs and slower verification.\footnote{Generative AI tools were used extensively in this work.}
 \end{abstract}
