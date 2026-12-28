@@ -245,7 +245,8 @@ def check_local_pairs():
         best = min(ms(e, code) for code in ("ba8", "ba32", "rm"))
         assert best == ms(e, "ba8")
         assert f"${best / ms(e, 'spin'):.2f}" + r"\times$" in intro
-    assert f"${ms(20, 'ba8') / ms(20, 'spin'):.2f}$ times" in abstract
+    speedup = f"${ms(20, 'ba8') / ms(20, 'spin'):.2f}"
+    assert any(speedup + suffix in abstract for suffix in (r"\times$", "$ times"))
     assert f"${ms(20, 'spin'):.2f}" + r"$\,ms" in abstract
     for field in ("total_ns", "hash_ns"):
         before, after = (ms(20, "ba8", b, field) for b in ("old", "current"))

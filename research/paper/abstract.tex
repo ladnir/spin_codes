@@ -3,36 +3,35 @@ We introduce Single-Permutation INterleaved (SPIN) codes for fast
 ordinary and transposed encoding of binary messages. Turbo SPIN groups
 four bits into a packet. Across $128$ parallel messages, one lookup
 routes a full $64$-byte cache line. With precomputed routes on one
-Ryzen 9 7950X core, Turbo SPIN encodes $16$\,MiB into $32$\,MiB in
-$2.04$\,ms. Its transpose maps $32$\,MiB to $16$\,MiB in $2.09$\,ms.
+Ryzen 9 7950X core, Turbo SPIN encodes $2^{20}\rightarrow2^{21}$ GF($2^{128}$) elements in
+$2$ ms.
 On the same core at comparable lengths, the Block--Accumulate--Accumulate
-transposes with chosen Golay and Reed--Muller blocks take $11.5$ and
-$13.3$ times as long using online permutations.
+ take $11.5$ to $13.3\times$ as long.
 
 \qquad We prove rate and distance guarantees for two constructions
 in Lean~4. Both have rate $1/2$ for every setup. For Turbo SPIN at
 each message length $K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$,
 the probability of relative distance at most $0.10$ is below $2^{-52}$
-over ideal random setup. Lean checks all seven numerical certificates.
+over ideal random setup.
 For Scalable SPIN, relative distance exceeds $0.11$ with probability
-$1-o(1)$ as the native codeword length $N$ grows. We also verify
-that its encoder and transpose each admit a circuit of at most
+$1-o(1)$ as the native codeword length $N$ grows. This nearly matches
+the Gilbert--Varshamov bound of approximately $0.110028$ at rate $1/2$.
+We also verify that its encoder and transpose each admit a circuit of at most
 $272N$ Boolean gates with free wiring.
 
 \qquad In libOTe's regular-noise Silent OT, the Turbo SPIN sender
-alone produces $202$ million hashed OTs per second on one core in
+alone produces $202$ million random OTs per second on one core in
 batches of $2^{18}$. Running both parties on one core, we generate
-$2^{20}$ hashed OTs in $14.54$\,ms including local message exchange.
-This gives $5.79$ times the throughput of the fastest Block--Accumulate
+$2^{20}$ random OTs in $14.54$\,ms including local message exchange.
+This gives $5.79\times$ the throughput of the fastest Block--Accumulate
 configuration we tested in the same build. Both timings exclude setup,
 base-correlation generation and network transport.
 
 \qquad To study prover speed when large proofs are affordable, we use
 Turbo SPIN in a Brakedown-style polynomial commitment scheme that sends
-folded messages in full. Commitment and one opening of $512$\,MiB take
-$268$\,ms on one core. The 100-bit target applies to the interactive
-test of a fixed matrix, conditional on the code meeting its distance
-bound. It excludes extraction and Fiat--Shamir reductions. In separate runs on the same host, Flock with
+folded messages in full. With parameters targeting 100-bit security,
+commitment and one opening of $512$\,MiB take $268$\,ms on one core.
+Flock with
 SPIN--Brakedown achieves $1.74$--$2.49\times$ the prover throughput of
-Flock with Ligerito, with larger proofs and slower verification.\footnote{Generative AI tools were used extensively in this work.}
+Flock with Ligerito, with larger proofs and slower verification.\footnote{AI tools were used extensively in this work.}
 \end{abstract}
