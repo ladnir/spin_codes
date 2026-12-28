@@ -38,12 +38,13 @@ Peceny and Rindal~\cite{cryptoeprint:2026/1903} identify short codes
 for which the estimated relative distance of BAA nearly matches the
 bound at rate $1/2$.
 
-How much further can we reduce scattered memory accesses while
-keeping the local computation cheap and the distance high?
-Our \emph{Single-Permutation INterleaved} (SPIN) codes use just one
-global permutation. Our fastest
-construction, Turbo SPIN, permutes four-bit packets, cutting the number
-of separate writes in that permutation by a factor of four.
+Can we get close to the same distance with just one global permutation
+and little local computation? Our \emph{Single-Permutation INterleaved}
+(SPIN) codes do so in two regimes. Scalable SPIN achieves relative
+distance above $0.11$ with high probability at rate $1/2$ and admits
+linear-time encoding in both directions. Turbo SPIN targets $0.10$
+at the same rate. It permutes four-bit packets, cutting the number
+of scattered writes by a further factor of four.
 
 At setup we sample the linear maps and permutation that define a
 Turbo SPIN code. We tabulate the permutation and its inverse once
@@ -72,17 +73,42 @@ The outer produces $N$ bits in total. The inner reads them in order
 after permutation, carrying a state from one step to the next so that
 each step can affect later outputs.
 
-How much memory do these two encoders need? Bazzi, Mahdian, and
-Spielman~\cite[Secs.~III--IV]{bms09} proved that with constant outer
-memory and sublinear inner memory, the rate and relative distance
-cannot both stay bounded away from zero. They asked whether logarithmic
-outer memory suffices. We answer yes for encoders that may flush their
-state at the end of the message (Appendix~\ref{sec:bms-question}).
-Our simplest construction, Accumulator SPIN, uses random linear maps
-on blocks of length $\Theta(\log N)$ and just one bit of inner state.
-At rate $K/N=1/2$ its relative distance exceeds $0.0037$ with probability
-$1-o(1)$. Scalable SPIN raises this bound to $0.11$ while retaining
-one global permutation and constant inner memory.
+Bazzi, Mahdian and Spielman~\cite[Secs.~III--IV]{bms09} proved that
+in this architecture, constant outer memory and sublinear inner memory
+preclude keeping both rate and relative distance bounded away from zero.
+They asked whether logarithmic outer memory suffices. We answer yes for encoders
+that may flush their state at the end of the message
+(Appendix~\ref{sec:bms-question}). Even a one-bit accumulator suffices.
+Our Accumulator SPIN construction uses random linear maps on blocks
+of length $\Theta(\log N)$ and a uniform bit permutation. At rate
+$K/N=1/2$ its relative distance exceeds $0.0037$ with probability
+$1-o(1)$.
+
+\paragraph{Why Constrain the Permutation?}
+With short outer blocks, a uniform permutation can leave the inner
+encoder too little time to spread a change. Suppose a message is
+nonzero in just one group and the outer encoder produces $w$ ones.
+If all $w$ land in the last tenth of the inner encoder's steps,
+the first nine tenths of the output are zero. This one message
+already forces relative distance at most $0.10$. For fixed $w$,
+the probability of this event approaches $10^{-w}$ as $N$ grows.
+Growing the outer blocks, as in Accumulator SPIN, lets us increase
+the minimum possible $w$. Can we also control where the ones land?
+
+Han, Fonseka and Dowling~\cite{han13} also studied a single permutation
+between a block encoder and an accumulator. To keep nearby ones from
+cancelling too quickly, they divide the accumulator input into equal
+regions and send one bit from each group to each region. They choose
+the entire permutation deterministically.
+
+We keep the spreading rule and randomize everything it leaves free.
+Scalable SPIN sends one bit per group to each region and Turbo SPIN
+sends one four-bit packet. In either case, $s$ nonzero packets from
+one group must reach $s$ distinct regions. They cannot all land in
+the last $s-1$ regions. We assign packets to regions uniformly and
+independently for each group, then shuffle the slots independently
+within each region. This leaves enough symmetry to count low-weight
+outputs across all nonzero messages.
 
 \paragraph{Four Bits per Destination.}
 Let $c(N)$ be the average cost of a scattered write into an array
@@ -112,14 +138,11 @@ Under a uniform random bit permutation, outer words of equal weight
 count words by weight and bound the probability of a low-weight
 output once per weight.
 
-Four ones in one packet always travel together. Four ones in separate
-packets can spread far apart. Han, Fonseka and Dowling~\cite{han13}
-send one bit from each outer group to each region of the inner input.
-Turbo SPIN sends one four-bit packet per group to each region.
-
-We shuffle the packets within each group before assigning them to
-regions. This lets us ignore their original positions and count how
-often each four-bit value occurs per group. We prove relative
+With Turbo SPIN, four ones in a single packet reach just one region.
+Four ones in separate packets of the same group reach four regions.
+Weight alone loses this distinction. The random assignment lets us
+ignore the original packet positions and count how often each four-bit
+value occurs in each group. We prove relative
 distance above $0.10$ at each $K=2^{14},2^{16},\ldots,2^{26}$ except
 with probability below $2^{-52}$ over ideal setup. Whether larger
 packets can give the same guarantee remains open.
@@ -307,13 +330,15 @@ pair of ones produces a run of length one. Han et al.\ reorder the
 entries of each column using a rectangular interleaver whose dimensions
 depend on the column.
 
-In their design, a bit's position within its codeword determines
-its region. Scalable and Turbo SPIN randomly assign the bits or
-four-bit packets of each group to regions, independently across
-groups. We then shuffle the entries within each region. Han et al.\
-focus on inputs with one or two active groups. Our Turbo SPIN proof
-also treats these cases separately, then bounds the contribution
-from all larger numbers of active groups (Section~\ref{sec:turbo-spin}).
+Their design targets inputs with one or two nonzero outer codewords.
+They report improved minimum distances for specific finite lengths
+and lower error rates in simulations~\cite[Table~1 and Fig.~2]{han13}.
+These results give no asymptotic distance guarantee. In their design,
+a bit's original column fixes its region. In Scalable and Turbo SPIN,
+the two random shuffles let us average over both the regions reached
+and the positions within them. For Turbo SPIN we
+analyze one and two active groups separately, then bound the combined
+contribution of all remaining cases (Section~\ref{sec:turbo-spin}).
 
 \paragraph{Correlation Generation.}
 PCGs and VOLE use linear codes
