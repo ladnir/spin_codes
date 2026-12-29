@@ -5,8 +5,8 @@ four bits into a packet. Across $128$ parallel messages, one lookup
 routes a full $64$-byte cache line. With precomputed routes on one
 Ryzen 9 7950X core, Turbo SPIN encodes $2^{20}\rightarrow2^{21}$ GF($2^{128}$) elements in
 $2$ ms.
-On the same core at comparable lengths, the Block--Accumulate--Accumulate
- take $11.5$ to $13.3\times$ as long.
+On the same core at comparable lengths, Block--Accumulate--Accumulate
+takes $11.5$ to $13.3\times$ as long.
 
 \qquad We prove rate and distance guarantees for two constructions
 in Lean~4. Both have rate $1/2$ for every setup. For Turbo SPIN at
