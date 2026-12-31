@@ -1,49 +1,61 @@
 \section{Turbo SPIN: Fixed Outer and Four-Bit Packets}
 \label{sec:turbo-spin}
 
-Scalable SPIN uses one-bit packets and a growing shared outer to obtain
-an asymptotic guarantee. For selected finite lengths, \emph{Turbo SPIN}
-uses a short RS outer and routes four-bit packets. It retains the same
-recursive update law and the same fixed state map. Its distance proof
-keeps packet support and values where the one-bit proof uses row
-weights. The asymptotic theorem of Section~\ref{sec:structured-distance}
-does not apply to this route.
+In Scalable SPIN, the BAA outer blocks grow with $N$ and the
+permutation moves individual bits. \emph{Turbo SPIN} keeps the same
+recursive inner but specializes the first two stages to seven message
+lengths. A fixed-size outer encoder expands each $128$-bit group to
+$256$ bits. The permutation moves four bits at a time, cutting the
+number of lookups by a factor of four.
 
-\paragraph{Construction.}
-Fix $K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$, set
-$(k,b,p,t)=(128,256,4,64)$, $L=K/128$, and $N=2K$. Interpret each local
-input group as eight rows of four
-symbols over $\F_{16}$. Encode each row by the same systematic MDS
-RS$[8,4]$ code. The eight symbols at one code position form a $32$-bit
-column. For each group and each of its eight columns, independently sample
-a uniform nonzero element of $\F_{2^{32}}$ and apply the binary adjoint of
-multiplication by that element. This orientation makes the transposed
-encoder apply field multiplication directly. The column maps are part of
-the sampled code and remain fixed for every message.
-The RS rows and column maps together form the sampled local map $G_j$
-in Definition~\ref{def:structured-spin}; these maps are independent
-across groups.
+All four bits of a packet now travel to the same region. We therefore
+want the outer encoder to spread even a single input change across
+many packets. We arrange each group in rows and use a short
+Reed--Solomon code on each row to spread the change across columns.
+We then mix the bits within each column before forming packets.
 
-Split each randomized column into eight four-bit packets. Apply the
-packet route of Section~\ref{sec:regional-spin}: shuffle each group's
-$B=64$ packets into distinct regions, then independently shuffle the $L$
-packet slots of each region. Serialize in region-major order.
-The inner uses recurrence~\eqref{eq:structured-inner} with $C=A^\top$.
-At every length, the fixed map $A:\F_2^{22}\to\F_2^{64}$ is the $s=22$
-map used by Scalable SPIN, and each step samples an independent uniform
-$M_i\in\mathrm{GL}(22,2)$.
-The state continues across region boundaries and is discarded after
-the last output. Outer coefficients, both sets of
-permutations, and state updates are mutually independent in the ideal
-setup distribution. Appendix~\ref{app:shared-inner-map} specifies the
-shared map; Appendix~\ref{app:turbo-proof} explains the finite proof
-calculation.
+\paragraph{Encoding the Rows.}
+Fix $K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$ and $N=2K$.
+Arrange each of the $L=K/128$ groups in eight rows of $16$ bits.
+Read each row as four symbols over $\F_{16}$, using four bits per
+symbol (Appendix~\ref{app:turbo-proof}). Apply the same systematic
+RS$[8,4]$ code to each row to obtain an $8\times8$ array of symbols.
+
+Any four symbols of an encoded row determine its input. Thus any
+change in that row affects at least five columns, the best possible
+symbol distance for an $[8,4]$ code. The small alphabet also makes
+the arithmetic cheap. Each multiplication by a fixed RS coefficient
+is a binary $4\times4$ linear map, and our vector implementation
+applies two copies per byte across many rows in parallel.
+
+\paragraph{Mixing the Columns.}
+A change in one row still leaves the other seven rows untouched.
+To mix across rows, write the eight symbols of each column as a
+$32$-bit vector and apply a random invertible binary linear map.
+For each column of each group, sample a uniform nonzero
+$a\in\F_{2^{32}}$ and use the transpose of the binary matrix for
+multiplication by $a$. This lets the transposed encoder multiply by
+$a$ directly. The row and column operations together define $G_j$.
+
+\paragraph{Permuting the Packets.}
+Split each mixed column into eight four-bit packets. As in
+Section~\ref{sec:regional-spin}, uniformly shuffle each group's $64$
+packets among $64$ regions, one per region. Since the column maps
+are invertible, a change in any column affects at least one packet.
+Flipping one input bit therefore affects at least five regions.
+
+Uniformly shuffle the $L$ packets within each region. The inner
+scans the regions in order, reading $16$ packets per $64$-bit step
+and carrying its state across regions. It uses~\eqref{eq:structured-inner}
+with the same $A$ as Scalable SPIN, $C=A^\top$ and uniform
+$M_i\in\mathrm{GL}(22,2)$. Ideal setup samples all column coefficients,
+permutations and state maps independently and fixes them for all messages.
 
 \begin{theorem}[Finite Turbo SPIN distance]
 \label{thm:turbo-spin}
 For each listed $K$, every setup defines an injective binary linear
-$[2K,K]$ encoder. Let $H=\lfloor N/10\rfloor$. Over the ideal setup
-distribution just defined,
+$[2K,K]$ encoder. Let $H=\lfloor N/10\rfloor$ and sample $\theta$
+from the ideal setup distribution above. Then
 \[
   \Prob_\theta\bigl[\exists x\ne0:\wt(E_\theta(x))\le H\bigr]
   <2^{-\lambda_K},
@@ -76,26 +88,82 @@ $2^{26}$ & $524288$ & $13421773$ & $52.32$ \\
 \end{tabular}
 \end{table}
 
-The outer is injective, and Lemma~\ref{lem:structured-inner-bijective}
-gives the rate for every setup. For distance, independent column
-randomization makes every fixed nonzero column uniform over the nonzero
-$32$-bit vectors. This gives an exact expected packet-weight enumerator.
-Lemma~\ref{lem:packet-route-symmetry} then removes dependence on the
-original packet positions while retaining their four-bit values.
-The first-moment calculation treats one and two active groups with their
-support information intact. For three or more, a pointwise bound on the
-outer measure transfers the existing regional inner bounds.
-Appendix~\ref{app:turbo-proof} explains the calculation and identifies the
-Lean proofs of the rate and all seven distance bounds.
+The systematic RS rows and invertible column maps make the outer
+injective. The packet permutation and the inner encoder are bijective
+(Lemma~\ref{lem:structured-inner-bijective}), giving rate $1/2$.
 
+\paragraph{What Changes in the Distance Proof?}
+In Section~\ref{sec:scalable-plan}, a row of weight $w$ sends ones
+to exactly $w$ regions. Here $0011$ in one packet reaches one region,
+while $0001$ in each of two packets of the same group reaches two.
+Both have binary weight two. For a fixed outer word, the group
+shuffle erases packet positions but preserves the four bits within
+each packet. Thus the class in Section~\ref{sec:framework} records
+the multiplicity of each of the $16$ packet values in each group
+(Lemma~\ref{lem:packet-route-symmetry}).
+
+\paragraph{Counting Nonzero Packets.}
+The random column maps let us average over these classes. Fix a
+group message with $h$ nonzero RS columns. After mixing, these
+columns are independent uniform nonzero $32$-bit strings. Of the
+$2^{32}-1$ possibilities for one column, $\binom8j15^j$ have
+exactly $j$ nonzero packets. We choose their positions and one of
+$15$ nonzero values for each. Marking each nonzero packet by $z$
+gives $1+15z$ per packet. We multiply over eight packets and subtract
+one to exclude the all-zero column. By the product rule of
+Section~\ref{sec:framework}, the probability of $v$ nonzero packets
+across the $h$ columns is
+\[
+ [z^v]\left(\frac{(1+15z)^8-1}{2^{32}-1}\right)^h.
+\]
+Multiplying by the number of group messages with $h$ nonzero columns
+and summing over $h=5,\ldots,8$ gives the expected message count $C_v$.
+
+\paragraph{One or Two Active Groups.}
+Given $v$, the group shuffle chooses a uniform set of $v$ regions.
+The nonzero packet values in these regions are independent and
+uniform over the $15$ possibilities. Let $W_v$ bound the probability
+of final weight at most $H$ averaged over regions, values, slots and
+inner maps. As in Section~\ref{sec:scalable-plan}, one active group
+contributes at most $L\sum_v C_vW_v$ to the first moment. For two
+active groups we track both sets of regions together, since their
+packets can enter the same inner step.
+
+\paragraph{Three or More Active Groups.}
+Enumerating joint packet patterns quickly becomes expensive. We
+use the RS property again. If $h$ columns are nonzero, the $8-h$
+zero columns and any $h-4$ nonzero columns determine all eight rows.
+Thus at most $(2^{32}-1)^{h-4}$ messages have a given column support.
+After mixing, each such message gives any particular word on that
+support with probability $(2^{32}-1)^{-h}$. The expected count is
+therefore at most $(2^{32}-1)^{-4}$, independent of $h$.
+
+As in Section~\ref{sec:scalable-sparse}, we can now compare each active
+group with independent fair bits. A uniform $256$-bit word has
+probability $2^{-256}$, so the comparison costs a factor of at most
+$2^{256}/(2^{32}-1)^4$ per active group, including all message choices.
+We condition on how many slots in each inner step belong to active
+groups. In the comparison, these slots carry uniform four-bit values,
+including zero. We track the state one step at a time, cap the
+conditional failure bound at one, then average over the slot counts.
+Appendix~\ref{app:turbo-proof} gives the calculation and links to
+the Lean proofs of the rate and all seven distance bounds.
+
+\paragraph{Growing the Block Length.}
+The same eight-symbol RS rows suffice at all seven lengths. Increasing
+$K$ adds more groups, but one active group still reaches at most $64$
+regions. In Section~\ref{sec:scalable-outer}, even one active group
+reaches at least $0.104b$ regions on the good outer event, and $b$
+grows with $N$. Lengthening the RS rows would eventually require a
+larger field. The usual FFT encoder takes $O(r\log r)$ field operations
+for $r$ symbols. It may still be fast in practice, but the BAA outer
+lets us prove a linear bound on the bit cost as the blocks grow.
+
+\paragraph{Implementation.}
 A paired map with a $15$-bit state encodes about
 $14\%$ faster at $K\le2^{16}$, and a numerical check gives it a margin of
 $61.88$ bits at $K=2^{16}$, but we do not formalize it and use $s=22$
 throughout.
-
-The fixed $128$-bit local outer and four-bit packet route give no
-asymptotic guarantee here. Scalable SPIN instead increases its outer
-length with $N$ and uses a bit-level route.
 
 Table~\ref{tab:turbo-performance} reports precomputed Turbo SPIN transposed
 encoding times. All three applications in Section~\ref{sec:applications}

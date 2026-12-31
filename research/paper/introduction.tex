@@ -120,11 +120,16 @@ we pay $(N/4)c(N)$ to permute the same $N$ bits.
 
 Applying a binary encoding matrix to elements of $\F_{2^{128}}$
 amounts to encoding $128$ binary messages in parallel. One position
-across those messages occupies $16$ bytes. On our CPU, a $16$-byte
-store that misses in cache can fetch a full $64$-byte cache line.
-If the four stores to a line arrive far apart, the CPU may write
-it back and fetch it again between stores. In both directions,
-Turbo SPIN uses one lookup and one aligned store to fill the line.
+across those messages occupies $16$ bytes, but our CPU transfers data
+between cache and memory in $64$-byte lines. In a large bit permutation,
+the four writes to one line can arrive so far apart that each requires
+the CPU to fetch the entire line and write it back. Writing $64$ useful
+bytes then generates $4(64+64)=512$ bytes of memory traffic.
+One fetch and one writeback transfer just $128$ bytes, so the scattered
+writes need four times as much bandwidth to sustain the same output
+rate. In Turbo SPIN, a four-bit packet across $128$ messages fills
+exactly one cache line. In both directions, one lookup suffices to
+write the whole line at once.
 
 \paragraph{How Large Can the Packets Be?}
 Larger packets save writes but give the permutation fewer ways to

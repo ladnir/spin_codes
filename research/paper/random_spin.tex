@@ -43,13 +43,17 @@ independently. Set $y_j:=0$ for $j\le0$. On input $u\in\F_2^N$, define
   \label{eq:random-recursive-inner}
 \end{equation}
 Write $I_{N,m}^{\mathrm{rnd}}(u):=y$. Once setup fixes
-$(\alpha_t)_{t=1}^N$, this map is linear and invertible because $y_t$ contains
+$\boldsymbol\alpha=(\alpha_t)_{t=1}^N$, this map is linear and invertible because $y_t$ contains
 $u_t$ with coefficient one.
 
 \subsubsection{Exact Convolution Transfer}
 
-The random inner admits an exact finite-state transform. Let $X$ mark input
-weight and let $S$ mark output weight. Index the matrix rows and columns by
+We build the input--output enumerator of Section~\ref{sec:framework}
+one step at a time. Consecutive steps share a state, so we keep a
+polynomial for each pair of starting and ending states. Matrix
+multiplication sums over the intermediate state while polynomial
+multiplication adds the weights. Let $X$ mark input weight and $S$
+mark output weight. Index the matrix rows and columns by
 $z\in\{0,\ldots,m\}$, where $z$ is the number of trailing output zeros,
 clipped at $m$. Thus $z=m$ means that the convolution state is zero.
 
@@ -73,7 +77,7 @@ all-ones vector.
 \label{lem:exact-random-convolution-transform}
 For the setup in~\eqref{eq:random-recursive-inner},
 \begin{equation}
-  \E\!\left[
+  \E_{\boldsymbol\alpha}\!\left[
     \sum_{u\in\F_2^N}
     X^{\wt(u)}S^{\wt(I_{N,m}^{\mathrm{rnd}}(u))}
   \right]
@@ -97,7 +101,7 @@ Let $U_h$ be uniform on the weight-$h$ slice, independently of the inner
 setup. For $0<S<1$, $a>0$, and $D\in\{0,\ldots,N\}$,
 Lemma~\ref{lem:exact-random-convolution-transform} gives
 \begin{equation}
-  \Prob[\wt(I_{N,m}^{\mathrm{rnd}}(U_h))\le D]
+  \Prob_{U_h,\boldsymbol\alpha}[\wt(I_{N,m}^{\mathrm{rnd}}(U_h))\le D]
   \le
   S^{-D}a^{-h}
   \frac{e_m^{\mathsf T}T_m(a,S)^N\boldsymbol 1}{\binom Nh}.
@@ -110,7 +114,7 @@ For $\delta\in(0,1/2)$, define
 \begin{equation}
   p_{N,h}(\delta)
   :=
-  \Prob[
+  \Prob_{U_h,\boldsymbol\alpha}[
     \wt(I_{N,m}^{\mathrm{rnd}}(U_h))
     \le\lfloor\delta N\rfloor
   ].
@@ -154,7 +158,7 @@ Set
 \label{thm:independent-random-spin}
 For the ensemble in~\eqref{eq:independent-random-spin},
 \begin{equation}
-  \Prob[
+  \Prob_{\boldsymbol C,\Pi,\boldsymbol\alpha}[
     d_{\min}(E_{N_M^*,m_M^*}^{\mathrm{rnd}})
     \le\delta_*N_M^*
   ]
@@ -179,7 +183,7 @@ $o(1)$. Lemma~\ref{lem:random-spin-linear-closure} is uniform for
 $h/N\in[1/5000,0.9]$, so the middle range is $2^{-\Omega(N)}$. For the final
 range, use $p_{N,h}\le1$ and the rate-$1/2$ random-block outer exponent:
 \[
-  \sum_{h\ge0.9N}\E[A_{N,h}^{\mathrm{out}}]
+  \sum_{h\ge0.9N}\E_{\boldsymbol C}[A_{N,h}^{\mathrm{out}}]
   \le
   2^{N(H_2(0.9)-1/2+o(1))}
   =2^{-\Omega(N)}.

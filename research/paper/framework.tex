@@ -1,18 +1,126 @@
 \section{A Common First-Moment Framework}
 \label{sec:framework}
 
-This section isolates the calculation shared by all SPIN families. We first
-define the complete sampled encoder. We then count low-weight outputs of
-nonzero messages.
+Fix a weight threshold $d$. We count the nonzero messages whose
+codewords have weight at most $d$. The expected count, or \emph{first
+moment}, bounds the probability that even one such message exists.
+We start with the counts for a fixed encoder and then show how to
+combine them across blocks and average them over setup.
 
+\paragraph{Counting by Weight.}
+For an injective binary linear encoder $F$, let $A_h(F)$ be the number
+of codewords of Hamming weight $h$. This list of counts is the
+\emph{weight distribution}. For example, $F(a,b)=(a,b,a+b)$ appends
+a parity bit. It has one codeword of weight zero and three of weight
+two, so $A_0(F)=1$ and $A_2(F)=3$. All other counts are zero.
+
+To see which inputs produce these outputs, split each count by input
+weight. Let $A_{w,h}(F)$ count the inputs of weight $w$ whose outputs
+have weight $h$. Here are the four input--output pairs and the
+corresponding table of counts.
+\[
+  \setlength{\arraycolsep}{4pt}
+  \begin{array}{c|cccc}
+    x    & 00 & 10 & 01 & 11\\
+    F(x) & 000 & 101 & 011 & 110
+  \end{array}
+  \qquad
+  \begin{array}{c|rrrr}
+    w\backslash h & 0 & 1 & 2 & 3\\ \hline
+    0 & 1 & 0 & 0 & 0\\
+    1 & 0 & 0 & 2 & 0\\
+    2 & 0 & 0 & 1 & 0
+  \end{array}
+\]
+The entry $A_{1,2}(F)=2$ counts $10$ and $01$. Summing down column
+$h$ recovers $A_h(F)$. Reading across row $w$ tells us how the
+encoder distributes the inputs of weight $w$ among the output weights.
+
+\paragraph{From Counts to Polynomials.}
+We can store the same counts as coefficients of a generating
+polynomial. Give each input $x$ a term $z^{\wt(F(x))}$ and add
+the terms. Inputs with the same output weight contribute to the
+same coefficient. For our parity encoder this gives the
+\emph{weight enumerator}
+\[
+ W_F(z)=\sum_h A_h(F)z^h=1+3z^2.
+\]
+To keep the row index as well, give each input
+an additional factor $y^{\wt(x)}$. The \emph{input--output weight
+enumerator} of the same encoder is
+\[
+ B_F(y,z)=\sum_{w,h} A_{w,h}(F)y^wz^h=1+2yz^2+y^2z^2.
+\]
+Setting $y=1$ sums each column, so $B_F(1,z)=W_F(z)$.
+We write $[y^wz^h]B_F(y,z)$ for the coefficient in row $w$ and
+column $h$, and $[z^h]W_F(z)$ for the column sum. The coefficients
+are ordinary integer counts. When we average an enumerator over
+setup, each coefficient becomes the expected count.
+
+\paragraph{Combining Blocks.}
+Suppose we encode two blocks separately and concatenate their outputs,
+as in the direct sum $(F\oplus G)(x,x')=(F(x),G(x'))$. Each choice
+for the first block can be paired with every choice for the second.
+The numbers of choices multiply, while the weights add. Polynomial
+multiplication does both at once by multiplying coefficients and
+adding exponents.
+\[
+ B_{F\oplus G}(y,z)=B_F(y,z)B_G(y,z),\qquad
+ W_{F\oplus G}(z)=W_F(z)W_G(z).
+\]
+For two copies of the parity encoder, an input of total weight three
+must split as $1+2$ or $2+1$. Either split gives output weight four.
+In the product, we pick $2yz^2$ from one factor and $y^2z^2$ from
+the other. The coefficient adds the counts for both orders.
+\[
+ [y^3z^4](1+2yz^2+y^2z^2)^2=2\cdot1+1\cdot2=4.
+\]
+The same rule works for any number of quantities that add across
+blocks. We give each quantity its own variable. For example, in
+Section~\ref{sec:structured-distance} we count the number of nonzero
+blocks together with the total output weight.
+
+\paragraph{From Hamming Weights to Classes.}
 Fix lengths $K,N\ge1$. The construction independently samples an outer
 encoder $O:\F_2^K\to\F_2^N$, a permutation $\Pi$ of $[N]$, and a linear
 inner encoder $I:\F_2^N\to\F_2^N$. A fixed component is sampled from a
 point mass. The realized SPIN encoder is $E:=I\circ\Pi\circ O$.
 
-Fix a finite class set $\mathcal T$ and a class map
-$c:\F_2^N\to\mathcal T$. The class map records the information about an
-outer word that remains relevant after the outer stage.
+Consider first the uniform interleaver used in weight-enumerator
+analyses of repeat--accumulate codes~\cite{kliewer08}. For any outer
+word $u=O(x)$ of Hamming weight $w$, every set of $w$ positions is
+equally likely to receive the ones. All words of weight $w$ therefore
+give the inner encoder the same input distribution. They form a
+single \emph{class}. For a fixed inner encoder $I$, row $w$ of its
+input--output table gives the probability of output weight at most $d$
+as the fraction
+\[
+ \frac{\sum_{h=0}^d A_{w,h}(I)}{\binom{N}{w}}.
+\]
+The denominator counts all possible inputs of weight $w$. We average
+this fraction over $I$ and multiply by the expected number of
+nonzero messages with outer weight $w$ to obtain the class's
+contribution to the first moment.
+
+With a structured permutation, the locations of the ones can also
+matter. In Turbo SPIN, two ones in the same packet always travel
+together, whereas two ones in different packets of the same group
+reach distinct regions. Both patterns have weight two. We can
+distinguish them by recording how often each four-bit packet value
+occurs in each group. For the one-bit packets of Scalable SPIN,
+these counts reduce to the Hamming weight of each group.
+
+The same argument works for any distribution on permutations.
+We can group outer words by any statistic for which we can count
+the corresponding messages and give a common upper bound on the
+probability of a low-weight output. Coarser classes can simplify
+the count at the cost of a weaker bound.
+
+\paragraph{Counting by Class.}
+Let $\mathcal T$ be a finite set of class labels and let
+$c:\F_2^N\to\mathcal T$ assign a label to each outer word. For example,
+the Hamming-weight classes use $\mathcal T=\{0,\ldots,N\}$ and
+$c(u)=\wt(u)$.
 
 For a fixed outer word $u\in\F_2^N$, define its conditional failure
 probability
@@ -57,12 +165,12 @@ For $d\in\{0,\ldots,N\}$, define
 Then
 \begin{equation}
 \begin{split}
-  \Prob[E\text{ is not injective or }d_{\min}(E)\le d]
+  \Prob_{O,\Pi,I}[\ker E\ne\{0\}\text{ or }d_{\min}(E)\le d]
   \le
-  \E[Z_d]
+  \E_{O,\Pi,I}[Z_d]
   &=
   \E_O\!\left[
-    \sum_{x\in\F_2^K\setminus\{0\}}q_d(O(x))
+    \sum_{x\ne0}q_d(O(x))
   \right]\\
   &\le
   \sum_{\tau\in\mathcal T}
@@ -78,12 +186,12 @@ then the final inequality is an equality.
 The bad event in~\eqref{eq:class-first-moment} occurs exactly when
 $Z_d\ge1$. Indeed, a nonzero kernel message contributes output weight zero,
 and every nonzero image word of weight at most $d$ has a nonzero preimage.
-Markov's inequality gives $\Prob[Z_d\ge1]\le\E[Z_d]$.
+Markov's inequality gives the first bound.
 
 For the identity, expand $Z_d$ as a sum over nonzero messages and condition
 on the outer realization. Independence of $O$ from $(\Pi,I)$ gives
 \[
-  \E[Z_d]
+  \E_{O,\Pi,I}[Z_d]
   =
   \E_O\!\left[
     \sum_{x\ne0}q_d(O(x))
@@ -102,13 +210,9 @@ encoder. A proof can therefore first restrict to an event $\mathcal G$ on which
 the outer spectrum obeys a required bound, and then certify the failure
 envelopes $Q_\tau(d)$ on that event.
 
-For a uniform interleaver independent of the inner setup, the failure
-probability $q_d(u)$ depends only on $\wt(u)$. Section~\ref{sec:spin-intuition}
-uses this specialization to explain the two supporting constructions;
-Appendix~\ref{app:supporting-framework} gives its full statement.
-Scalable SPIN instead uses occupation and row-weight classes, with a
-uniform failure envelope for every word in each class
-(Section~\ref{sec:structured-distance}).
-Turbo SPIN retains packet counts for one and two active groups and uses a
-pointwise outer-measure bound for larger occupations
-(Section~\ref{sec:turbo-spin}).
+Section~\ref{sec:spin-intuition} and Appendix~\ref{app:supporting-framework}
+use Hamming-weight classes for uniform bit permutations. Scalable SPIN
+groups words by the number of nonzero rows and their weights
+(Section~\ref{sec:structured-distance}). Turbo SPIN retains packet
+counts for one or two active groups and uses a pointwise bound on
+the outer distribution for three or more (Section~\ref{sec:turbo-spin}).

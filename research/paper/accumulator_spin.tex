@@ -54,7 +54,7 @@ which gives $\binom{N-h}{w-k}$ choices. Multiplication proves
 
 If $U_w$ is uniform over the weight-$w$ slice, then
 \begin{equation}
-  \Prob[\wt(\Acc_N(U_w))\le d]
+  \Prob_{U_w}[\wt(\Acc_N(U_w))\le d]
   =
   \frac{1}{\binom Nw}
   \sum_{h=0}^d A^{\Acc}_{w,h}.
@@ -67,7 +67,7 @@ If $U_w$ is uniform over the weight-$w$ slice, then
 Fix $\delta\in(0,1/4)$ and
 $w\in\{1,\ldots,\lfloor N/2\rfloor\}$. Then
 \[
-  \Prob[\wt(\Acc_N(U_w))\le\lfloor\delta N\rfloor]
+  \Prob_{U_w}[\wt(\Acc_N(U_w))\le\lfloor\delta N\rfloor]
   \le
   (4e\delta)^{\lceil w/2\rceil}.
 \]
@@ -97,7 +97,7 @@ Fix $\delta\in(0,1/2)$ and define
 \]
 For every $w\in\{1,\ldots,N\}$,
 \begin{equation}
-  \Prob[\wt(\Acc_N(U_w))\le\lfloor\delta N\rfloor]
+  \Prob_{U_w}[\wt(\Acc_N(U_w))\le\lfloor\delta N\rfloor]
   \le \rho(\delta)^w.
   \label{eq:sharp-accumulator-contraction}
 \end{equation}
@@ -106,16 +106,16 @@ For every $w\in\{1,\ldots,N\}$,
 \begin{proof}
 Set $D:=\lfloor\delta N\rfloor$ and $k:=\lceil w/2\rceil$.
 For $w<N$, Lemma~\ref{lem:accumulator-enumerator} identifies the probability
-in~\eqref{eq:sharp-accumulator-contraction} with $\Prob[X\ge k]$, where $X$
+in~\eqref{eq:sharp-accumulator-contraction} with $\Prob_X[X\ge k]$, where $X$
 is hypergeometric with sample size $w$ and $D$ marked positions among $N$.
 For $t>0$, the moment bound for sampling without replacement gives
 \[
-  \E[e^{tX}]
+  \E_X[e^{tX}]
   \le (1-\delta+\delta e^t)^w.
 \]
 Markov's inequality and $k\ge w/2$ give
 \[
-  \Prob[X\ge k]
+  \Prob_X[X\ge k]
   \le
   \inf_{t>0}
   \left(e^{-t/2}(1-\delta+\delta e^t)\right)^w.
@@ -175,7 +175,7 @@ Suppose
 \]
 Then
 \begin{equation}
-  \Prob[d_{\min}(E_{N_M}^{\mathrm{acc}})\le\delta N_M]
+  \Prob_{\boldsymbol C,\Pi}[d_{\min}(E_{N_M}^{\mathrm{acc}})\le\delta N_M]
   =o(1)
   \qquad(M\to\infty).
   \label{eq:independent-accumulator-distance}
@@ -190,7 +190,7 @@ encoded words have weight at most $D$. Corollary~\ref{cor:weight-first-moment},
 Lemma~\ref{lem:sharp-accumulator-contraction}, and
 \eqref{eq:injection-global-mass} give
 \[
-  \E[Z_D]
+  \E_{\boldsymbol C,\Pi}[Z_D]
   \le
   (1+G_{B_M,R}(\rho(\delta)))^M-1.
 \]
@@ -207,7 +207,7 @@ Set $\lambda:=\lambda_A(R,\delta)$. The block schedule implies
   \frac{2}{B_M}N_M^{1-c\lambda}
   =o(1).
 \]
-Thus $\E[Z_D]=o(1)$, and Markov's inequality proves
+Thus $\E_{\boldsymbol C,\Pi}[Z_D]=o(1)$, and Markov's inequality proves
 \eqref{eq:independent-accumulator-distance}.
 \end{proof}
 

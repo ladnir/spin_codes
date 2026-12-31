@@ -1,84 +1,63 @@
 \section{Scalable SPIN: A Growing Outer and One-Bit Route}
 \label{sec:structured-distance}
 
-Set $p=1$ in the regional encoder of Section~\ref{sec:regional-spin}.
-We call its outer groups \emph{rows}. One sampled constituent is reused
-across all rows, and its length grows logarithmically. The route sends
-distinct bits of each row to distinct regions. A fixed-width recursive
-inner then mixes the routed stream. We will prove a distance guarantee
-over the sampled outer, route, and inner setup while retaining linear
-encoding work. The proof must account for both sparse and dense sets of
-active rows.
+Our target is relative distance above $0.11$. Even a change confined
+to one outer group must then affect more than $11\%$ of the entire
+codeword. We let the group length grow logarithmically with $N$.
+This lets a single group reach a growing number of regions with
+nonzero bits while keeping the work per bit bounded.
 
-\subsection{Scalable Constituent Family}
+\subsection{Construction and Guarantee}
 \label{sec:structured-scalable}
 
-The scalable outer begins with an even base length $a$ and an injective
-rate-$1/2$ map $H_a:\F_2^{a/2}\longrightarrow\F_2^a$.
-Its weight enumerator
-\[
-  W_a(z):=\sum_{v\in\F_2^{a/2}}z^{\wt(H_a(v))}
-\]
-must be known exactly or bounded by a certified envelope. For any multiple
-$b$ of $a$, let $H_{a,b}$ be the direct sum of $b/a$ copies of $H_a$.
-Setup samples two independent permutations $\tau_1,\tau_2\gets S_b$ and
-constructs the rate-$1/2$ BAA constituent
+We use the regional encoder of Section~\ref{sec:regional-spin} with
+one-bit packets. Arrange the message in $L$ rows of $b/2$ bits each.
+We encode each row to $b$ bits, so $K=Lb/2$ and $N=Lb$.
+
+\paragraph{One Shared Row Encoder.}
+Within a row, encode each group of $12$ bits with the extended binary
+Golay code of length $24$. Let $H_{24,b}$ be the direct sum of these
+$b/24$ encoders. Apply two accumulators, each preceded by a uniform
+permutation of the $b$ positions. This gives the chosen-block BAA
+encoder~\cite{KolesnikovEtAl2026BA,cryptoeprint:2026/1903}
 \begin{equation}
-  \mathcal O_{a,b}
+  \mathcal O_b
   :=
   \Acc_b\circ\tau_2\circ
-  \Acc_b\circ\tau_1\circ H_{a,b}.
+  \Acc_b\circ\tau_1\circ H_{24,b}.
   \label{eq:ba3-outer}
 \end{equation}
-It samples $\mathcal O_{a,b}$ once and reuses that realization in every outer
-position. This is the chosen-block form of the BAA construction
-\cite{KolesnikovEtAl2026BA,cryptoeprint:2026/1903}.
+Setup samples $\tau_1,\tau_2\gets S_b$ independently, once for all
+$L$ rows. Both permutations act within a row. The fixed-size Golay
+blocks and two linear scans keep the work per row linear in $b$.
 
-The base length $a$ is a construction parameter. A distance certificate must
-fix a particular $H_a$, its spectrum, and an admissible schedule for $b$.
-Changing $a$ or $H_a$ changes the outer enumerator and may change the certified
-schedule. It does not change the route or the structured inner.
+\paragraph{One Global Permutation and a Sequential Scan.}
+Each row sends one bit to each of $b$ regions. Setup chooses independent
+uniform shuffles of the bits in each row and the $L$ slots in each
+region as in~\eqref{eq:structured-interleaver}. The inner then scans all
+regions in order using~\eqref{eq:structured-inner} with $t=64$, $s=22$,
+the map $A$ of Appendix~\ref{app:shared-inner-map} and $C=A^\top$.
+Setup samples the $M_i\gets\mathrm{GL}(22,2)$ independently.
+The independent draws $G=\mathcal O_b$, $\Pi$ and $I$ stay fixed
+across messages.
 
-\paragraph{The Asymptotic Instantiation.}
-For the theorem below, set $a:=24$ and let
-$H_{24}:\F_2^{12}\longrightarrow\F_2^{24}$ encode the extended binary Golay code. Fix a positive integer $m$ and set
-$L_m:=128m$. Let $b_m$ be the least positive multiple of $24$ satisfying
+\paragraph{Row Length.}
+For each positive integer $m$, take $L_m=128m$ so that each region
+contains whole inner steps. Choose $b_m$ as the least positive
+multiple of $24$ satisfying
 \begin{equation}
   b_m\ge \frac{39}{4}\log_2(L_mb_m),
-  \qquad
-  N_m:=L_mb_m,
-  \qquad
-  K_m:=N_m/2.
+  \qquad N_m:=L_mb_m,\qquad K_m:=N_m/2.
   \label{eq:structured-native-schedule}
 \end{equation}
-Then $b_m=\frac{39}{4}\log_2N_m+O(1)$, and consecutive native lengths have relative
-gap $o(1)$.
-
-Use $\mathcal O_{24,b_m}$ from \eqref{eq:ba3-outer} with local dimension
-$k_m=b_m/2$. Setup reuses this sampled
-map in all $L_m$ diagonal positions:
-$G_{m,1}=\cdots=G_{m,L_m}:=\mathcal O_{24,b_m}$.
-The expectation over $(\tau_1,\tau_2)$ remains outside powers of the
-constituent enumerator; this matters when counting several active rows.
-
-Setup samples the bit-level group and region shuffles of
-Section~\ref{sec:regional-spin}, independently of $(\tau_1,\tau_2)$.
-Fix $(t,s)=(64,22)$ and the $s=22$ map
-$A:\F_2^{22}\to\F_2^{64}$ specified in Appendix~\ref{app:shared-inner-map}.
-Set $C=A^\top$. The map $A$ is injective, and every column of $C$ is
-nonzero. Its exact image spectrum and the spectrum of $\ker C$ enter
-the distance calculation. For each step, independently sample
-$M_i\gets\mathrm{GL}(22,2)$, independently of the outer and route.
-For every fixed nonzero state $q$, $M_iq$ is uniform over the nonzero
-states. All these choices belong to one setup fixed for every message.
-Turbo SPIN uses the same $s=22$ inner map and update law at all seven
-lengths in Section~\ref{sec:turbo-spin}.
+Then $b_m=\frac{39}{4}\log_2 N_m+O(1)$ and consecutive native lengths
+have relative gap $o(1)$. We suppress the index $m$ when clear.
 
 \begin{theorem}[Scalable SPIN]
 \label{thm:structured-spin-scalable}
 For the setup above,
 \begin{equation}
-  \Prob\left[
+  \Prob_{G,\Pi,I}\left[
     d_{\min}(E_m)\le\lfloor0.11N_m\rfloor
   \right]
   =o(1)
@@ -92,68 +71,116 @@ of at most $272N_m$ gates, counting XORs and ANDs with fixed coefficients
 and allowing free wiring and zero constants.
 \end{theorem}
 
-The argument has three parts. First, control the realized spectrum of the
-one sampled outer. Next, bound the route--inner failure probability for
-each number of active blocks. Finally, sum those bounds before applying
-the first-moment theorem. Appendix~\ref{app:structured-scalable-certificate}
-gives the spectrum calculations, transfer entries, and numerical witnesses
-used below.
-The block constant $39/4$ is the value certified here; a smaller certified
-constant would change the schedule, not the construction.
+\subsection{How the Distance Proof Fits Together}
+\label{sec:scalable-plan}
 
-\subsection{Selecting the Shared Outer}
+Fix the sampled row encoder $G=\mathcal O_b$. A row is \emph{active}
+if its message is nonzero. We count nonzero messages whose final
+weight is at most $d=\lfloor0.11N\rfloor$.
 
-For $p=1$, the outer proof interface is its local weight enumerator.
-For a realized local map $G_j$, define
+\paragraph{One Active Row.}
+Suppose the only active row has encoded weight $w$.
+\begin{itemize}
+\item The \emph{outer} determines the number $A_G(w)$ of row messages
+that produce weight $w$. There are $L$ choices for the active row.
+\item The \emph{permutation} sends the $w$ ones to $w$ distinct
+regions chosen uniformly, each to a uniform slot in its region.
+\item The \emph{inner} can spread the first one across later steps.
+Further ones can cancel the state. Write $p_d(w)$ for the probability
+over the permutation and inner that the final weight is at most $d$.
+\end{itemize}
+These messages contribute $L A_G(w)p_d(w)$ to the first moment.
+Longer rows can reach more regions but also admit more messages.
+The decrease in failure probability must outweigh the growth in
+the count.
+
+\paragraph{Several Active Rows.}
+Let $Z_{d,Q}$ count messages with $Q$ active rows and final weight
+at most $d$. Write $\boldsymbol w=(w_1,\ldots,w_Q)$ for their encoded
+weights in row order. The row shuffles erase the original bit positions
+(Lemma~\ref{lem:packet-route-symmetry}), and the region shuffles erase
+the row identities. Thus the failure probability $p_d(\boldsymbol w)$
+depends only on these weights. By linearity of expectation,
 \begin{equation}
-  P_{G_j}(z)
-  :=
-  \sum_{v\in\F_2^k\setminus\{0\}}z^{\wt(G_j(v))}.
-  \label{eq:local-constituent-enumerator}
+ \E_{\Pi,I}[Z_{d,Q}\mid G]=
+ \sum_{\boldsymbol w\in[b]^Q}
+ \underbrace{\binom LQ\prod_{j=1}^Q A_G(w_j)}_{\text{number of messages}}
+ \ \underbrace{p_d(\boldsymbol w)}_{\text{failure probability}}.
+ \label{eq:scalable-profile-sum}
 \end{equation}
-The variable $z$ records weight: the coefficient of $z^w$ counts the
-nonzero block messages whose encoded output has weight $w$.
-These coefficients are ordinary integer counts, not elements of $\F_2$.
-We write $[z^h]F(z)$ for the coefficient of $z^h$ in a polynomial $F(z)$.
-If one deterministic map $G$ is repeated, the number of messages with exactly
-$Q$ active blocks and outer weight $h$ is
+We can evaluate $p_d$ on any profile by routing rows of those weights.
+The product counts message choices and requires no independence
+between failure events.
+
+\paragraph{What Suffices.}
+We first show that with probability $1-o(1)$ the sampled $G$ satisfies
+a common set of bounds on all the $A_G(w)$. Call this event
+$\mathcal G_b$. By Theorem~\ref{thm:class-first-moment},
 \begin{equation}
-  \binom LQ [z^h]P_G(z)^Q.
-  \label{eq:repeated-constituent-enumerator}
+ \Prob_{G,\Pi,I}[d_{\min}(E_m)\le d]
+ \le \Prob_G[\mathcal G_b^c]
+    +\sum_{Q=1}^L \E_{G,\Pi,I}[Z_{d,Q}\mid\mathcal G_b].
+ \label{eq:scalable-goal}
 \end{equation}
-Here $\binom LQ$ chooses the $Q$ nonzero message-block positions.
-Expanding $P_G(z)^Q$ chooses one nonzero message for each of these blocks;
-multiplication adds their output weights in the exponent of $z$.
-The coefficient $[z^h]$ therefore counts exactly the choices with total
-outer weight $h$. For example, if $P_G(z)=2z^2+z^4$, then
-$[z^6]P_G(z)^2=4$: either block can supply weight two, with two choices
-for its message, while the other supplies weight four.
+To make the sum $o(1)$, we retain more detail about the permutation
+as the number $Q$ of active rows (the \emph{occupation}) decreases.
+\par\smallskip
+{\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Active rows & Information used & Section\\
+\midrule
+$Q/L\ge 10^{-4}$ & Overall density of ones & \ref{sec:scalable-dense}\\
+$4096\le Q<10^{-4}L$ & Active slots per region & \ref{sec:scalable-sparse}\\
+$1\le Q<4096$ & Gaps between individual ones & \ref{sec:scalable-fixed}\\
+\bottomrule
+\end{tabular}\par}
 
-For independently sampled, identically distributed local maps, expectation
-replaces $P_G$ in \eqref{eq:repeated-constituent-enumerator} by
-$\E[P_{G_1}]$. If one sampled map is reused in all positions, the correct
-quantity is instead
+\subsection{Counting Messages for One Shared Row Encoder}
+\label{sec:scalable-outer}
+
+Two row codes can have the same minimum distance yet differ greatly
+in how many words attain it. In~\eqref{eq:scalable-profile-sum}, if
+$G$ has $r$ words of weight $w$, then $Q$ specified rows can all have
+weight $w$ in $r^Q$ ways. A single draw with unusually large $r$
+affects every row. This explains why we bound the counts for the
+sampled $G$ before multiplying them.
+
+\paragraph{Counting Active Rows and Total Weight.}
+The product rule of Section~\ref{sec:framework} gives a compact way
+to sum the counts over profiles of the same total weight. Write
 \begin{equation}
-  \binom LQ\E\bigl[[z^h]P_G(z)^Q\bigr].
-  \label{eq:shared-constituent-enumerator}
+ P_G(z):=W_G(z)-1=\sum_{w=1}^b A_G(w)z^w.
+ \label{eq:local-constituent-enumerator}
 \end{equation}
-In particular, an expectation over one sampled constituent must not be moved
-inside the $Q$th power.
+An inactive row contributes $1$. Each active row contributes one
+factor of $y$ and its weight is recorded by $z$. The number of
+messages with $Q$ active rows and total outer weight $h$ is
+\begin{equation}
+ [y^Qz^h](1+yP_G(z))^L=\binom LQ[z^h]P_G(z)^Q.
+ \label{eq:repeated-constituent-enumerator}
+\end{equation}
+Averaging over the single draw of $G$ gives
+\begin{equation}
+ \binom LQ\E_G\bigl[[z^h]P_G(z)^Q\bigr].
+ \label{eq:shared-constituent-enumerator}
+\end{equation}
+Using $(\E_G P_G(z))^Q$ would describe independently sampled row
+encoders. Instead we use the mean counts to bound the entire
+weight distribution of a single draw.
 
-The distance proof need not know how the local encoder is implemented. It may
-consume an exact enumerator, an expected enumerator under the declared setup,
-or a coefficientwise certified envelope. Minimum distance alone is generally
-insufficient because nearby low-weight shells can have much larger
-multiplicity.
-
-Suppress the family index $m$, and write $\mathcal O_b:=\mathcal O_{24,b}$.
-Let $A_{\mathcal O_b}(w)$ count its nonzero words of weight $w$, and let
-$\overline A_b(w):=\E_{\tau_1,\tau_2}A_{\mathcal O_b}(w)$.
-The exact formula in Lemma~\ref{lem:structured-exact-ba-spectrum} composes
-the Golay enumerator with two accumulator weight transitions.
-It supplies both the tail bound and the spectrum envelope.
-Let $\mathcal W:=[0.104,0.896]$. Lemma~\ref{lem:structured-ba-tails}
-proves
+\paragraph{From Mean Counts to a Typical Row Encoder.}
+Let $\overline A_b(w)=\E_{\tau_1,\tau_2}A_{\mathcal O_b}(w)$.
+We compute these means in two steps. If $W_{24}$ is the Golay
+weight enumerator, then $[z^h]W_{24}(z)^{b/24}$ counts the words
+of weight $h$ before the accumulators. Each uniform permutation
+then lets us use the accumulator's input--output table to obtain
+the next weight distribution, just as in Section~\ref{sec:framework}.
+Lemma~\ref{lem:structured-exact-ba-spectrum} gives the formula.
+For $\mathcal W:=[0.104,0.896]$, Lemma~\ref{lem:structured-ba-tails}
+shows that the expected number of nonzero words outside this
+relative weight range vanishes,
 \begin{equation}
   \sum_{w/b\notin\mathcal W}\overline A_b(w)=o(1).
   \label{eq:structured-ba-tail}
@@ -172,7 +199,7 @@ word has relative weight in $\mathcal W$, and
 \end{equation}
 Then
 \begin{equation}
-  \Prob[\mathcal G_b]=1-o(1).
+  \Prob_G[\mathcal G_b]=1-o(1).
   \label{eq:ba-good-event}
 \end{equation}
 \end{lemma}
@@ -183,60 +210,109 @@ The expected number of nonzero tail words equals the left side of
 exists with probability $1-o(1)$. For each remaining weight $w$, another
 application of Markov's inequality gives
 \[
-  \Prob[A_{\mathcal O_b}(w)>b^2\overline A_b(w)]\le b^{-2}.
+  \Prob_G[A_G(w)>b^2\overline A_b(w)]\le b^{-2}.
 \]
 A union bound over at most $b+1$ weights costs $O(1/b)$. Intersecting the two
 events proves the lemma.
 \end{proof}
 
-The $o(1)$ loss from Lemma~\ref{lem:structured-one-sample-selection} is
-incurred once.
-After setup samples $\mathcal O_b$, the construction reuses that realization
-at every outer position.
-
-Fix any realization satisfying $\mathcal G_b$. All subsequent bounds are
-uniform over this choice; the remaining randomness consists of the
-independent route permutations and uniform state maps.
-The spectrum calculation also gives a concave function
-$\widehat a_{\rm BA}$ on $\mathcal W$ such that
+The probability of a bad draw enters~\eqref{eq:scalable-goal} only once.
+Fix any $G$ satisfying $\mathcal G_b$. We now know that even a single
+active row sends ones to at least $0.104b$ distinct regions. We also
+have a bound on how many messages yield each weight. Specifically,
+Appendix~\ref{app:structured-scalable-certificate} gives a concave
+function $\widehat a_{\rm BA}$ on $\mathcal W$ such that
 \[
- A_{\mathcal O_b}(w)
- \le \exp\{b\widehat a_{\rm BA}(w/b)+O(\ln b)\}.
+ A_G(w)\le \exp\{b\widehat a_{\rm BA}(w/b)+O(\ln b)\}
+ \qquad(w/b\in\mathcal W).
 \]
-Appendix~\ref{app:structured-scalable-certificate} derives this majorant
-from the exact expected spectrum, including the uniform remainder.
-Selection lets us multiply bounds on the realized spectrum across rows.
-It does not replace the expectation of a power by a power of the mean.
+Concavity will let us bound a product of row counts using only the
+average relative weight of the active rows. All subsequent bounds
+hold uniformly over $G$ on $\mathcal G_b$.
 
-For $0\le d\le N$ and $1\le Q\le L$, let $Z_{d,Q}$ count nonzero messages
-with exactly $Q$ active outer blocks and output weight at most $d$.
-Our goal is to show that
-$\sum_{Q=1}^L\E[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]=o(1)$.
+\subsection{Bounding the Inner Output Weight}
+\label{sec:scalable-inner}
 
-\subsection{From Row Weights to an iid Comparison}
-
-View an outer word as an $L$-tuple of rows in $\F_2^b$. For the framework in
-Section~\ref{sec:framework}, take its class to be the ordered row-weight
-profile $c(u):=(\wt(u_1),\ldots,\wt(u_L))$.
-This finite class records the information preserved by the independent block
-shuffles. The analysis below constructs a uniform route--inner failure
-envelope for every such profile. It then aggregates profiles by occupation and
-mean row weight where those coarser parameters suffice.
-
-Fix $Q$ active outer positions. Let their realized output weights be
-$w_1,\ldots,w_Q$, and set
+We next address the probability in~\eqref{eq:scalable-profile-sum}.
+Fix any outer word $u$ with active row weights $\boldsymbol w$.
+Its output $Y=I(\Pi u)$ depends only on the random permutation $\Pi$
+and the random inner encoder $I$. Evaluating a weight enumerator
+at $0<z<1$ gives more weight to the outcomes we want to rule out.
+Whenever $\wt(Y)\le d$, we have $z^{\wt(Y)}\ge z^d$, so
 \[
-  x_j:=\frac{w_j}{b},
-  \qquad
-  \alpha:=\frac QL,
-  \qquad
-  x:=\frac1Q\sum_{j=1}^Qx_j,
-  \qquad
-  q:=\alpha x.
+ p_d(\boldsymbol w)\le
+ z^{-d}\E_{\Pi,I}\bigl[z^{\wt(Y)}\bigr].
 \]
-When $\alpha$ has a positive lower bound, the next lemma reduces the routing
-law to a comparison that depends only on $q$, and the concavity step
-\eqref{eq:structured-ba-jensen} reduces the outer spectrum to $(\alpha,x)$.
+The advantage is that the weight of a concatenation is a sum, so
+$z^{\wt(Y)}$ is a product over inner steps. We can accumulate the
+expectation one step at a time if we keep track of the state.
+
+\paragraph{A Reference Input.}
+First replace $\Pi u$ by a word $U$ of independent bits, each equal
+to one with probability $\beta$, sampled independently of $I$.
+The actual permutation preserves row
+weights and thus creates dependencies. In the first two ranges of
+$Q$ we will bound the cost of using this simpler input distribution.
+
+Call a nonzero state \emph{live}. From state zero, the next input $X$
+starts a live state exactly when $CX\ne0$. From a live state $q$,
+the independent mixer makes $M_iq$ uniform over the $D=2^{22}-1$
+live states. For fixed $X$, at most one of them cancels $CX$.
+This makes a return to zero unlikely. It also lets us bound the
+probability of reaching any particular live state.
+
+\paragraph{Three Quantities per Step.}
+Each path contributes its probability times $z$ raised to the number
+of ones emitted so far. Sum these contributions by current state.
+We track the mass at zero and bound the live mass by two parts.
+The first part allows an arbitrary distribution, as when feedback
+first activates the state. The second spreads an upper bound evenly
+over the live states. For the first part we use the worst output
+weight factor over the entering states. For the second we can use
+the average. This distinction lets us exploit the distribution of
+the weights of $Aq$.
+
+Lemma~\ref{lem:shared-inner-weighted-envelope} in
+Appendix~\ref{app:shared-inner-proof} gives the $3\times3$ matrix
+$T(\beta,z)$ that updates these three bounds, using the weight
+enumerators of the image of $A$ and the kernel of $C$. Starting from
+state zero and summing over final states gives
+\begin{equation}
+ \E_{U,I}[z^{\wt(I(U))}]\le e_0^\top T(\beta,z)^{N/64}\1_3.
+ \label{eq:shared-inner-transfer}
+\end{equation}
+Here $e_0=(1,0,0)^\top$ and $\1_3=(1,1,1)^\top$. To use this
+bound, it suffices to find a positive vector $\boldsymbol v$ with
+$T(\beta,z)\boldsymbol v\le\rho\boldsymbol v$ componentwise.
+Indeed, $\1_3\le\boldsymbol v/\min_i v_i$, so the right-hand side
+is at most $(v_0/\min_i v_i)\rho^{N/64}$. We now combine this
+estimate with the row counts and the actual permutation.
+
+\subsection{Many Active Rows}
+\label{sec:scalable-dense}
+
+Suppose $\alpha:=Q/L\ge10^{-4}$. For an active row of weight $w_j$
+put $x_j=w_j/b$. The average relative weight of the active rows is
+$x=Q^{-1}\sum_{j=1}^Q x_j$. The density of ones in the entire
+permuted word is $q=\alpha x$. In this range we can reduce both
+factors in~\eqref{eq:scalable-profile-sum} to functions of $\alpha$
+and $x$, up to factors of $\exp(o(N))$.
+
+\paragraph{Counting the Messages.}
+By concavity,
+\begin{equation}
+  \frac1Q\sum_{j=1}^Q\widehat a_{\rm BA}(x_j)
+  \le \widehat a_{\rm BA}(x).
+  \label{eq:structured-ba-jensen}
+\end{equation}
+Thus the product of the row counts is at most
+$\exp\{Qb\widehat a_{\rm BA}(x)+O(Q\ln b)\}$. Even counting all
+$\binom LQ$ choices of positions and at most $b^Q$ weight profiles
+adds only $O(L+Q\ln b)=o(N)$ to the logarithm.
+
+\paragraph{Comparing the Permuted Bits with Independent Bits.}
+We first remove the fixed weight of each row, then use the shuffle
+within each region to compare all slots with bits of density $q$.
 We use binary relative entropy with natural logarithms,
 \[
  D_{\rm KL}(u\Vert v)
@@ -246,16 +322,14 @@ with the usual continuous endpoint conventions.
 
 \begin{lemma}[Route domination]
 \label{lem:structured-route-domination}
-Let $F$ be any nonnegative function of the routed word, viewed as $b$
-regions of $L$ bits.
-Conditioned on the row weights $w_1,\ldots,w_Q$, Lemma~\ref{lem:packet-route-symmetry}
-reduces the bit-level route to uniform supports. The route then
-satisfies
+Fix an outer word $u$ with active row weights $w_1,\ldots,w_Q$.
+Let $U$ have $Lb$ independent Bernoulli-$q$ bits.
+For any nonnegative function $F$ on $Lb$ bits,
 \begin{equation}
-  \E_{\rm route}[F]
+  \E_{\Pi}[F(\Pi u)]
   \le
   (b+1)^Q(L+1)^b
-  \E_{\operatorname{Ber}(q)^{Lb}}[F].
+  \E_U[F(U)].
   \label{eq:structured-route-domination}
 \end{equation}
 If $\alpha$ is bounded below by a positive constant, the multiplicative
@@ -269,17 +343,17 @@ binomial distribution. Hence the inverse conditioning probability is at
 most $b+1$. Applying this reduction to all active rows costs at most
 $(b+1)^Q$.
 
-Before the region shuffle, one fixed region contains independent Bernoulli
+Under the unconditioned law, each region contains independent Bernoulli
 variables whose average success probability is $q$. Let $S$ be their sum.
 For every $0\le k\le L$, the Chernoff bound for a Poisson-binomial sum gives
 \[
-  \Prob[S=k]
+  \Prob_S[S=k]
   \le
   \exp\{-L D_{\rm KL}(k/L\Vert q)\}.
 \]
-The method-of-types lower bound gives
+For $B\sim\operatorname{Bin}(L,q)$, the method-of-types lower bound gives
 \[
-  \Prob[\operatorname{Bin}(L,q)=k]
+  \Prob_B[B=k]
   \ge
   \frac1{L+1}
   \exp\{-L D_{\rm KL}(k/L\Vert q)\}.
@@ -297,177 +371,171 @@ Finally,
 when $Q/L$ is bounded below by a positive constant and $b,L\to\infty$.
 \end{proof}
 
-Concavity of $\widehat a_{\rm BA}$ now reduces the selected outer spectrum
-to the mean row weight:
-\begin{equation}
-  \frac1Q\sum_{j=1}^Q\widehat a_{\rm BA}(x_j)
-  \le
-  \widehat a_{\rm BA}(x).
-  \label{eq:structured-ba-jensen}
-\end{equation}
-The region shuffles are essential for Lemma~\ref{lem:structured-route-domination}.
-The deterministic transpose alone spreads each row, but it does not erase
-the row's coordinate pattern.
-
-We split the sum according to the \emph{occupation} $Q$, the number
-of active outer rows. For $Q/L\ge 10^{-4}$ an exponential bound
-absorbs the cost of conditioning the route. For
-$4096\le Q\le 10^{-4}L$ we need a sharper comparison that gives a
-summable geometric bound. For the remaining finitely many values of
-$Q$ we show convergence to zero separately.
-
-\subsection{Weighted Inner Bound and Positive Occupation}
-
-We first bound the inner for iid Bernoulli-$\beta$ input bits and a tilt
-$0<z<1$. Put $D:=2^{22}-1$ and
+\paragraph{Combining the Bounds.}
+Every routed word has weight $qN$. Apply
+Lemma~\ref{lem:structured-route-domination} with
+$F(u)=\1\{\wt(u)=qN\}\E_I[z^{\wt(I(u))}]$.
+The indicator lets us choose a reference density $\beta=py$,
+with $p,y\in(0,1)$, that improves the inner bound.
+On words of weight $qN$ the ratio of the Bernoulli-$q$ and
+Bernoulli-$py$ probabilities is $\exp\{N D_{\rm KL}(q\Vert py)\}$. Merging the
+two ways to get a zero (an inactive row or a zero in an active row)
+gives, by the log-sum inequality,
 \[
- g_0:=1-\beta+\beta z,\qquad g_1:=\beta+(1-\beta)z,
- \qquad f(q):=g_0^{64-\wt(Aq)}g_1^{\wt(Aq)}\quad(q\ne0).
+ D_{\rm KL}(\alpha x\Vert py)
+ \le D_{\rm KL}(\alpha\Vert p)+\alpha D_{\rm KL}(x\Vert y).
 \]
-Write $F:=\max_{q\ne0}f(q)$ and
-$U:=D^{-1}\sum_{q\ne0}f(q)$. Let
-\[
- H:=\sum_{x:Cx=0}\Pr_\beta[X=x]z^{\wt(x)},
- \qquad u:=\Pr_\beta[CX\ne0],
-\]
-where $X$ is one Bernoulli-$\beta$ step. The image spectrum of $A$
-and the kernel spectrum of $C$ determine these quantities.
-A weighted state measure is bounded by three coordinates: mass at zero,
-arbitrary live mass, and uniform live mass. The independent uniform
-mixer bounds their one-step evolution by
+Set $z=e^{-\lambda}$ with $\lambda>0$ and choose $\rho$ and
+$\boldsymbol v>0$ with $T(py,z)\boldsymbol v\le\rho\boldsymbol v$. For fixed
+$\alpha,x$, the logarithm of the expected count divided by $N$ is
+at most
 \begin{equation}
- T(\beta,z):=
- \begin{pmatrix}
- H&g_0^{64}-H&0\\
- \min(F,u)/D&0&F\\
- \min(U,u)/D&0&U
- \end{pmatrix}.
- \label{eq:shared-inner-transfer}
-\end{equation}
-For a live state $q$, the mixer sends $q$ uniformly to a nonzero state.
-A prescribed successor therefore receives weighted mass at most
-$f(q)/D$. Reaching zero additionally requires $CX\ne0$. These facts
-give the last two rows of \eqref{eq:shared-inner-transfer}; the first
-row separates inputs in $\ker C$. Induction gives
-\[
- \E_\beta[z^{\wt(Y)}]\le e_0^\top T(\beta,z)^{N/64}\1_3.
-\]
-Appendix~\ref{app:shared-inner-proof} proves the envelope for the
-full state process; it does not assume uniform feedback syndromes.
-
-For $\alpha:=Q/L\ge10^{-4}$ and mean active-row weight $x\in\mathcal W$,
-Lemma~\ref{lem:structured-route-domination} compares the routed input
-with iid Bernoulli-$\alpha x$ input. Changing that reference density to
-$py$, with $p,y\in(0,1)$, costs at most
-$\exp\{N[D_{\rm KL}(\alpha\Vert p)+\alpha D_{\rm KL}(x\Vert y)]\}$.
-If $T(py,e^{-\lambda})\boldsymbol v\le\rho\boldsymbol v$ for a
-positive vector $\boldsymbol v$, the bad-message exponent per output
-bit is at most
-\begin{equation}
- \alpha\widehat a_{\rm BA}(x)
- +D_{\rm KL}(\alpha\Vert p)+\alpha D_{\rm KL}(x\Vert y)
- +\frac{\ln\rho}{64}+0.11\lambda+o(1).
+ \underbrace{\alpha\widehat a_{\rm BA}(x)}_{\text{row counts}}
+ +\underbrace{D_{\rm KL}(\alpha\Vert p)+\alpha D_{\rm KL}(x\Vert y)}_{\text{change of input law}}
+ +\underbrace{\frac{\ln\rho}{64}+0.11\lambda}_{\text{inner and threshold}}
+ +o(1).
  \label{eq:shared-dense-exponent}
 \end{equation}
-For fixed $p,y,\lambda$ and one affine outer-majorant segment, the
-expression without $o(1)$ is convex in $(\alpha,\alpha x)$.
-The certificate partitions $[10^{-4},1]\times\mathcal W$ into rational
-boxes and checks their four transformed vertices with outward arithmetic.
-Its largest upper exponent is below $-1.00147\cdot10^{-7}$.
-The finite witness set has bounded moment prefactors. Thus this
-occupation range contributes at most
-$L\exp\{-10^{-7}N+o(N)\}=o(1)$.
+The inner must make the sum negative even for profiles with many
+possible messages. Appendix~\ref{app:shared-inner-proof} verifies
+this over $[10^{-4},1]\times\mathcal W$. On each affine segment of
+the outer bound, the expression without $o(1)$ is convex in
+$(\alpha,\alpha x)$ for a fixed choice of witnesses. This reduces
+the check on each transformed box to its four vertices. The largest
+certified upper bound is below $-1.00147\cdot10^{-7}$, and the
+finite set of witnesses has bounded prefactors. Thus this range
+contributes at most $L\exp\{-10^{-7}N+o(N)\}=o(1)$.
 
-\subsection{Growing Sparse Occupation}
+\subsection{Sparse Occupation and the Cost of Conditioning}
+\label{sec:scalable-sparse}
 
-The factor $(L+1)^b$ in Lemma~\ref{lem:structured-route-domination} is
-too large when $Q/L$ tends to zero. Compare each active row with a fair
-$b$-bit row instead. The outer spectrum bounds the cost of this
-comparison by $\exp\{b((\ln2)/2+\ell+\epsilon_b)\}$ per row, where
-$\ell=0.01281$ and $\epsilon_b=O(\ln b/b)$.
-Generate Bernoulli marks at density $p=(8/5)\alpha$ and condition each
-region to have $Q$ marks. Before conditioning, the routed input bits
-are iid Bernoulli-$\beta$ with $\beta=(4/5)\alpha$. The inverse
-conditioning probability is at most
+For $4096\le Q<10^{-4}L$, we seek decay exponential in $Qb$.
+The comparison in Lemma~\ref{lem:structured-route-domination} costs
+a factor of $(L+1)^b$, whose logarithm can exceed $Qb$. We can
+reduce this cost by summing over the messages in each active row
+before comparing input distributions.
+
+\paragraph{Replacing the Active Rows by Fair Bits.}
+In a shuffled active row, each particular pattern of weight $w$
+has expected multiplicity $A_G(w)/\binom bw$ when we count all
+nonzero row messages. A row of independent fair bits gives the same
+pattern probability $2^{-b}$. By~\eqref{eq:shared-row-likelihood}
+in Appendix~\ref{app:shared-inner-proof}, the ratio is at most
+$\exp\{b((\ln2)/2+\ell+\epsilon_b)\}$, where $\ell=0.01281$ and
+$\epsilon_b=O(\ln b/b)$. Paying this factor for each active row
+already accounts for the choices of its message.
+
+\paragraph{Keeping Exactly $Q$ Slots per Region.}
+Each region now has $Q$ uniformly placed marks, one for each active
+row. A marked slot carries a fair bit, which can itself be zero.
+Generate independent marks of probability $p=(8/5)\alpha$ and
+condition each region to contain exactly $Q$ marks. Before
+conditioning, the bits are independent with density
+$\beta=p/2=(4/5)\alpha$. Conditioning costs at most
 $8\sqrt Q\exp\{L D_{\rm KL}(\alpha\Vert p)\}$ per region.
+The factor outside the exponential now depends on $Q$ alone.
 
-Set $z:=1-(8/5)\alpha$ and
-$\boldsymbol v(\alpha):=(1,(1+24\alpha)/1024,1/1024)^\top$.
-The exact rational spectrum check gives
+\paragraph{Combining the Bounds.}
+For the inner bound, choose
+\[
+ z=1-(8/5)\alpha,\qquad
+ \boldsymbol v(\alpha)=\bigl(1,(1+24\alpha)/1024,1/1024\bigr)^\top.
+\]
+The exact rational check in Appendix~\ref{app:shared-inner-proof} gives
 \begin{equation}
  T(\beta,z)\boldsymbol v(\alpha)
  \le(1-48\alpha)\boldsymbol v(\alpha)
  \qquad(0<\alpha\le10^{-4}).
  \label{eq:shared-sparse-collatz}
 \end{equation}
-The moment prefactor is at most $1024$. Combining this contraction,
-outer-word counts, mark conditioning, and the schedule
-\eqref{eq:structured-native-schedule} yields
+
+The moment prefactor is at most $1024$. In addition to the costs
+above, we must choose the $Q$ active rows. This is where the
+logarithmic row length matters. Since $\binom LQ\le L^Q$,
+\[
+ \frac{\ln\binom LQ}{Qb}\le\frac{\ln L}{b}
+ \le \frac{\ln 2}{39/4}.
+\]
+The last term measures the cost of choosing positions per active
+row bit. The schedule~\eqref{eq:structured-native-schedule} keeps
+this cost small enough for the inner contraction to absorb it.
+Combining the factors in~\eqref{eq:shared-uniform-sparse} gives,
+for all sufficiently large $L$,
 \begin{equation}
- \E[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]
- \le e^{-0.006Qb}
- \qquad(4096\le Q\le10^{-4}L)
+ \E_{G,\Pi,I}[Z_{d,Q}\mid\mathcal G_b]\le e^{-0.006Qb}
+ \qquad(4096\le Q\le10^{-4}L).
  \label{eq:shared-sparse-final}
 \end{equation}
-The remainder is uniform even for slowly growing $Q$.
-Appendix~\ref{app:shared-inner-proof} gives the exact contraction and
-all conditioning remainders.
+Appendix~\ref{app:shared-inner-proof} verifies the contraction
+and the uniform remainder. In particular, $Q\ge4096$ keeps the
+cost $\ln(8\sqrt Q)/Q$ per active row bit below $0.002$.
 
-\subsection{Fixed Occupation}
+\subsection{A Fixed Number of Active Rows}
+\label{sec:scalable-fixed}
 
-Fix $Q<4096$ while $L$ grows. A region then contains at most $Q$
-active bits. Its shuffle places them at distinct uniform slots.
-With probability $1-O_Q(1/L)$, their steps are separated by empty
-steps and avoid the region boundaries. From a live state, one empty
-step makes the successor exactly uniform nonzero. The output weight
-of that first step still depends on the entering state, so the proof
-compares the \emph{full-state} regional kernels before multiplying
-across regions.
+For $1\le Q<4096$, the cost of conditioning on $Q$ marks can
+consume the saving from the inner. We return to the one-row picture
+of Section~\ref{sec:scalable-plan}. Each region receives at most
+$Q$ ones. With $Q$ fixed and $L$ growing, long gaps between these
+ones give the inner many chances to emit ones from a live state.
 
-Let $p_0:=2^{21}/D$ and $z_L:=e^{-\theta/L}$. For an empty gap of
-$g\ge1$ steps, the live-to-live weighted kernel from $q$ to $q'$ is
-\[
- \frac{z_L^{\wt(Aq)}}{D}
- \left(D^{-1}\sum_{v\ne0}z_L^{\wt(Av)}\right)^{g-1}.
-\]
-An isolated input bit activates a zero state because every column of
-$C$ is nonzero. From a uniform live state it returns to zero with
-probability $1/D$. Thus the limiting zero/live impulse matrix is
-$P_0=\left(\begin{smallmatrix}0&1\\1/D&1-1/D\end{smallmatrix}\right)$.
-For $a$ bits placed in a region, let $F_{a,L}(z_L)$ be its full-state
-weighted kernel and $K_a(\theta)$ the limiting two-state kernel.
-Appendix~\ref{app:shared-inner-proof}
-defines $K_a$ by a simplex integral and proves the componentwise
-full-state comparison
+\paragraph{Inside One Region.}
+Given the rows that send a one to a region, its shuffle puts those
+ones in distinct uniform slots. With probability $1-O_Q(1/L)$
+they occupy separate steps with empty steps between them and at
+the boundaries. An isolated one activates a zero state because
+every column of $C$ is nonzero. From a live state, it returns the
+state to zero with probability $1/D$. During an empty step a live
+state stays live and becomes uniform over the live states. The
+output of that first empty step still depends on the entering state.
+
+\paragraph{Across Region Boundaries.}
+We must retain that dependence because the state carries over.
+For $a$ ones placed in a region, let $F_{a,L}(z)$ be the matrix
+indexed by the entering and exiting states. Write $Y^{(r)}$ for the output
+of region $r$. Each entry averages $z^{\wt(Y^{(r)})}$ times the indicator
+of that exit, given the entering state. Multiplying these matrices
+sums over the intermediate states, as in the recursive enumerator
+of Appendix~\ref{sec:random-spin}.
+
+For $z_L=e^{-\theta/L}$ with $\theta>0$ fixed,
+Lemma~\ref{lem:shared-inner-fixed-region} proves the entrywise bound
 \[
  F_{a,L}(z_L)\le(1+C_{Q,\theta}/L)J K_a(\theta)R
  \qquad(0\le a\le Q).
 \]
-Here $J$ classifies the entering state and $R$ distributes an exiting
-live class uniformly over nonzero states. The comparison holds for
-every boundary state. Across $b=O(\log L)$ regions its total cost is
-$1+o(1)$, including when coefficient extraction fixes row weights.
+Here $J$ records whether the entering state is zero or live,
+$K_a(\theta)$ averages the two-state evolution over the limiting
+gaps between ones, and $R$ distributes a live exit uniformly over
+nonzero states. The bound includes the cases where the ones are
+close together. Since it holds for every pair of boundary states,
+the total comparison factor across $b=O(\log L)$ regions is
+$(1+C_{Q,\theta}/L)^b=1+o(1)$.
 
-For $Q=1,2$, the resulting first-moment exponents per active-row bit
-are below $-0.109827$ and $-0.109812$. For fixed $3\le Q<4096$,
-retaining each row weight and applying a weighted matrix norm gives
+\paragraph{Returning to the Row Counts.}
+For $Q=1,2$ we can again compare the active rows with fair bits.
+The resulting first-moment exponents per active-row bit are below
+$-0.109827$ and $-0.109812$, respectively. For $3\le Q<4096$ we
+retain each row weight $w_j$. Give a factor $u_j$ to each one
+from row $j$ in a region. In the product over regions, extracting
+the coefficient of $\prod_j u_j^{w_j}$ enforces all row weights at
+once. Appendix~\ref{app:shared-inner-proof} bounds this coefficient
+using a weighted matrix norm and combines it with the row counts
+in~\eqref{eq:scalable-profile-sum}. For each such fixed $Q$ this gives
 \[
- \E[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]
- \le\exp\{-0.0008685Qb+o_Q(b)\}.
+ \E_{G,\Pi,I}[Z_{d,Q}\mid\mathcal G_b]\le\exp\{-0.0008685Qb+o_Q(b)\}.
 \]
-The finite set of fixed-$Q$ terms therefore tends to zero.
+Thus each of the finitely many terms in this range tends to zero.
 
 \subsection{Completing the Argument}
 
-\begin{proof}[Proof of Theorem~\ref{thm:structured-spin-scalable}]
-Condition on an arbitrary shared outer realization in $\mathcal G_b$.
-All route and inner bounds above hold uniformly over that choice.
-The fixed-occupation terms vanish in a finite sum.
-Equation~\eqref{eq:shared-sparse-final} gives a geometric sum for
-$4096\le Q\le10^{-4}L$. The positive-occupation contribution is
-$L\exp\{-10^{-7}N+o(N)\}$. Hence
-$\sum_{Q=1}^L\E[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]=o(1)$.
-Markov's inequality and $\Prob[\mathcal G_b^c]=o(1)$ prove the
+\begin{proof}[Theorem~\ref{thm:structured-spin-scalable}]
+Return to~\eqref{eq:scalable-goal}. Lemma~\ref{lem:structured-one-sample-selection}
+bounds the probability of a bad row encoder by $o(1)$. The terms with
+$Q<4096$ vanish in a finite sum. The sparse terms in
+\eqref{eq:shared-sparse-final} sum to at most
+$e^{-0.006\cdot4096b}/(1-e^{-0.006b})=o(1)$. The remaining terms
+contribute at most $L\exp\{-10^{-7}N+o(N)\}=o(1)$. This proves the
 distance claim.
 
 The outer is injective, and Lemma~\ref{lem:structured-inner-bijective}

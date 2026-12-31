@@ -154,11 +154,11 @@ Set $\zeta:=\sqrt{c_o}$ and $\kappa:=4\zeta/(1-\zeta)$.
 Let $H_1,H_2$ be the weights after the first and second accumulators.
 Conditional on $H_1$, the second permutation makes its input uniform;
 thus \eqref{eq:structured-ba-one-acc-tail} bounds the lower-tail
-probability by $\zeta^{-1}\E[\zeta^{H_1}]$.
+probability by $\zeta^{-1}\E_{\tau_1}[\zeta^{H_1}]$.
 For a fixed first input of weight $2\ell$,
 \begin{equation}
 \begin{split}
-  \E[\zeta^{H_1}]
+  \E_{\tau_1}[\zeta^{H_1}]
   &\le\frac{\binom b\ell}{\binom b{2\ell}}
       \sum_{h\ge\ell}\binom{h-1}{\ell-1}\zeta^h\\
   &=\frac{\binom b\ell}{\binom b{2\ell}}
@@ -173,7 +173,7 @@ $\ln(\kappa x/(1-2x))+1+2x/(1-2x)$ at $x=12\eta$,
 which is below $-1.22$.
 Consequently, every message with $j\le\eta b$ satisfies
 \[
-  \E[\zeta^{H_1}]
+  \E_{\tau_1}[\zeta^{H_1}]
   \le\left(\frac{4\kappa j}{b(1-8\eta)}\right)^{4j}.
 \]
 Summing over these messages gives
@@ -194,9 +194,9 @@ are at most $0.657^j$. Hence $S_b=O(b^{-3/2})$.
 The sparse upper tail needs an explicit bound as well. Let
 $e_1=(1,0,\ldots,0)$. Since
 $\operatorname{Acc}(V)+\mathbf1=\operatorname{Acc}(V+e_1)$,
-conditioning on the first bit of a uniform weight-$v$ input gives
+conditioning on the first bit of a uniform weight-$v$ input $V$ gives
 \[
- \Prob[\operatorname{wt}(\operatorname{Acc}(V))\ge(1-\delta_o)b]
+ \Prob_V[\operatorname{wt}(\operatorname{Acc}(V))\ge(1-\delta_o)b]
  \le \frac{v}{b-v+1}p_{v-1}
       +\frac{b-v}{v+1}p_{v+1}.
 \]

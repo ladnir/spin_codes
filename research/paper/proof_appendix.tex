@@ -166,7 +166,7 @@ If $B_N$ is even, divides $N$, and satisfies
 $B_N\ge17\log_2N$, then
 \begin{equation}
   \sum_{h=1}^{\lfloor\eta_*N\rfloor}
-  \E[A_{N,h}^{\mathrm{out}}]p_{N,h}(\delta_*)
+  \E_{\boldsymbol C}[A_{N,h}^{\mathrm{out}}]p_{N,h}(\delta_*)
   =o(1).
   \label{eq:random-spin-sparse-sum}
 \end{equation}
@@ -194,7 +194,7 @@ In particular, $\rho_*<\sqrt2-1$.
 The exact independent-block outer law gives
 \[
   \sum_{h\le\eta_*N}
-  \E[A_{N,h}^{\mathrm{out}}]p_{N,h}(\delta_*)
+  \E_{\boldsymbol C}[A_{N,h}^{\mathrm{out}}]p_{N,h}(\delta_*)
   \le
   C N^{2\gamma+1/2}
   \left[(1+G_{B_N,1/2}(\rho_*))^{N/B_N}-1\right].

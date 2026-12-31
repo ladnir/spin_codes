@@ -37,7 +37,8 @@ lemmas preceding this appendix are independent of the choice of inner.
 
 \begin{lemma}[Weighted state envelope]
 \label{lem:shared-inner-weighted-envelope}
-For independent Bernoulli-$\beta$ input bits and $0<z\le1$, define
+Let $X$ be one step of $t$ independent Bernoulli-$\beta$ input bits.
+For $0<z\le1$, define
 \[
  g_0=1-\beta+\beta z,\qquad g_1=\beta+(1-\beta)z,\qquad
  f(q)=g_0^{t-\wt(Aq)}g_1^{\wt(Aq)}\quad(q\ne0),
@@ -46,8 +47,8 @@ For independent Bernoulli-$\beta$ input bits and $0<z\le1$, define
  F=\max_{q\ne0}f(q),\qquad U=D^{-1}\sum_{q\ne0}f(q),
 \]
 \[
- H=\sum_{x:Cx=0}\Pr_\beta[X=x]z^{\wt(x)},\qquad
- u=\Pr_\beta[CX\ne0],
+ H=\sum_{x:Cx=0}\Prob_X[X=x]z^{\wt(x)},\qquad
+ u=\Prob_X[CX\ne0],
 \]
 and
 \[
@@ -58,9 +59,10 @@ and
  \min(U,u)/D&0&U
  \end{pmatrix}.
 \]
-For $n$ inner steps starting at zero,
+Let $\boldsymbol X$ consist of $n$ independent copies of $X$,
+independent of the inner encoder $I$. Starting at state zero,
 \[
- \mathbb E[z^{\wt(Y_0\Vert\cdots\Vert Y_{n-1})}]
+ \E_{\boldsymbol X,I}[z^{\wt(I(\boldsymbol X))}]
  \le e_0^\top T(\beta,z)^n\mathbf1.
  \tag{A}
 \]
@@ -161,11 +163,12 @@ uniform nonzero. Exactly one of its $D$ values equals $Ce_j$ and
 causes a return to zero. Therefore
 $RV_j(1)J=P_0$ for every $j$.
 
-Call a placement good if its impulse steps are separated by at least
-one empty step and neither boundary step contains an impulse. A union
-bound gives
+Let $P$ be the random placement of the $a$ bits. Let $\mathcal P$ be
+the set of good placements, in which each impulse has its own step,
+consecutive impulses have at least one empty step between them,
+and both boundary steps are empty. A union bound gives
 \[
- \Pr[\mathrm{bad}]
+ \Prob_P[P\notin\mathcal P]
  \le\frac{2at}{L}+\frac{3t\binom a2}{L-1}.
  \tag{4}
 \]
@@ -293,10 +296,10 @@ marks carrying independent fair bits. Sample iid marks with probability
 $p=(8/5)\alpha$ and condition their count to equal $Q$. Before
 conditioning, the routed input bits are iid Bernoulli-$\beta$ with
 $\beta=p/2=(4/5)\alpha$. The reference regions are independent.
-The exact binomial likelihood ratio gives
+For a mark count $B_r\sim\operatorname{Bin}(L,r)$, the exact likelihood ratio gives
 \[
- \Pr[\operatorname{Bin}(L,p)=Q]
- =\Pr[\operatorname{Bin}(L,\alpha)=Q]
+ \Prob_{B_p}[B_p=Q]
+ =\Prob_{B_\alpha}[B_\alpha=Q]
    e^{-LD_{\rm KL}(\alpha\Vert p)}.
 \]
 The count $Q$ is a mode of $\operatorname{Bin}(L,\alpha)$. Its modal
@@ -342,7 +345,7 @@ is at most $1024$.
 Combining \eqref{eq:shared-row-likelihood}, the conditioning bound,
 (C), and Markov's inequality gives
 \begin{align}
- \E[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]
+ \E_{G,\Pi,I}[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]
  \le{}&1024\binom LQ
  e^{Qb((\ln2)/2+\ell+\epsilon_b)}(8\sqrt Q)^b
  \nonumber\\
@@ -363,7 +366,7 @@ $\epsilon_b+1/b+\ln(8\sqrt Q)/Q+\ln(1024)/(Qb)$.
 For $Q\ge4096$, the third is below $0.002$. For sufficiently large
 $b$, the others together are below $0.004$ uniformly. Hence
 \[
- \mathbb E[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]
+ \E_{G,\Pi,I}[Z_{\lfloor0.11N\rfloor,Q}\mid\mathcal G_b]
  \le e^{-0.006Qb}
  \qquad(4096\le Q\le10^{-4}L).
  \tag{D}
@@ -434,7 +437,7 @@ using $I$ for an unused site and $P_+$ for a used one. For a fixed
 zero/live class path with $l$ live spacings, their total duration $Y$
 has the $\operatorname{Beta}(l,Q+1-l)$ law, including the deterministic
 endpoint cases. A change of variables in the beta integral gives
-$\mathbb E[(1-Y+Y/\sigma)^{-(Q+1)}]=\sigma^l$. The definition of
+$\E_Y[(1-Y+Y/\sigma)^{-(Q+1)}]=\sigma^l$. The definition of
 $G_Q$ then bounds the integrated path weight by
 $e^{QG_Q}\sigma^l$. Summing paths yields an average of products
 $D_\sigma(I+u_{\pi(1)}P_+)D_\sigma\cdots
@@ -462,9 +465,9 @@ fixed $3\le Q<4096$. Thus each of the finitely many fixed-occupation
 first-moment terms tends to zero as $b\to\infty$.
 
 Summing the fixed, sparse, and positive occupation ranges, then
-applying Markov's inequality and $\Pr[\mathcal G_b^c]=o(1)$, proves
+applying Markov's inequality and $\Prob_G[\mathcal G_b^c]=o(1)$, proves
 \[
- \Pr[d_{\min}(E_m)\le\lfloor0.11N_m\rfloor]=o(1)
+ \Prob_{G,\Pi,I}[d_{\min}(E_m)\le\lfloor0.11N_m\rfloor]=o(1)
 \]
 for the scalable route with the Turbo inner. The probability is over
 the shared outer, route shuffles, and independent uniform mixers.

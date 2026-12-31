@@ -1,37 +1,41 @@
 \begin{abstract}
-We introduce Single-Permutation INterleaved (SPIN) codes for fast
-ordinary and transposed encoding of binary messages. Turbo SPIN groups
-four bits into a packet. Across $128$ parallel messages, one lookup
-routes a full $64$-byte cache line. With precomputed routes on one
-Ryzen 9 7950X core, Turbo SPIN encodes $2^{20}\rightarrow2^{21}$ GF($2^{128}$) elements in
-$2$ ms.
-On the same core at comparable lengths, Block--Accumulate--Accumulate
-takes $11.5$ to $13.3\times$ as long.
+We introduce Single-Permutation INterleaved (SPIN) codes, a family of
+binary linear codes that achieve large minimum distance while limiting
+both local computation and random memory accesses.
+The encoder makes two linear passes.
+The first encodes small blocks independently. A single global
+permutation brings bits from distant blocks together so the second
+pass can mix them in a sequential scan. Turbo SPIN permutes four-bit
+packets. This gives the permutation fewer ways to spread a change
+but cuts the number of scattered writes by a factor of four.
+At rate $1/2$ and message length $K=2^{20}$ over $\F_{2^{128}}$,
+Turbo SPIN takes about $2$\,ms in either direction on one core after
+setup. For transposed encoding at comparable lengths, it is
+$11.5$--$13.3\times$ as fast as the two Block--Accumulate--Accumulate
+encoders we tested. For forward encoding, it is $8.15\times$ as fast
+as full-length Reed--Solomon encoding, which offers greater distance.
 
-\qquad We prove rate and distance guarantees for two constructions
-in Lean~4. Both have rate $1/2$ for every setup. For Turbo SPIN at
-each message length $K=2^e$ with $e\in\{14,16,18,20,22,24,26\}$,
-the probability of relative distance at most $0.10$ is below $2^{-52}$
-over ideal random setup.
-For Scalable SPIN, relative distance exceeds $0.11$ with probability
-$1-o(1)$ as the native codeword length $N$ grows. This nearly matches
-the Gilbert--Varshamov bound of approximately $0.110028$ at rate $1/2$.
-We also verify that its encoder and transpose each admit a circuit of at most
-$272N$ Boolean gates with free wiring.
+\qquad We prove the following guarantees in Lean~4 for two rate-$1/2$
+constructions. At each message length $K=2^{14},2^{16},\ldots,2^{26}$,
+Turbo SPIN achieves relative distance above $0.10$ except with
+probability below $2^{-52}$ over ideal random setup.
+As the native codeword length $N$ grows, Scalable SPIN achieves
+relative distance above $0.11$ with probability $1-o(1)$, nearly
+matching the Gilbert--Varshamov bound of approximately $0.110028$.
+Its encoder and transpose each require at most $272N$ Boolean gates
+with free wiring.
 
-\qquad In libOTe's regular-noise Silent OT, the Turbo SPIN sender
-alone produces $202$ million random OTs per second on one core in
-batches of $2^{18}$. Running both parties on one core, we generate
-$2^{20}$ random OTs in $14.54$\,ms including local message exchange.
-This gives $5.79\times$ the throughput of the fastest Block--Accumulate
-configuration we tested in the same build. Both timings exclude setup,
-base-correlation generation and network transport.
-
-\qquad To study prover speed when large proofs are affordable, we use
-Turbo SPIN in a Brakedown-style polynomial commitment scheme that sends
-folded messages in full. With parameters targeting 100-bit security,
-commitment and one opening of $512$\,MiB take $268$\,ms on one core.
-Flock with
-SPIN--Brakedown achieves $1.74$--$2.49\times$ the prover throughput of
-Flock with Ligerito, with larger proofs and slower verification.\footnote{AI tools were used extensively in this work.}
+\qquad We use the Turbo SPIN transpose for oblivious transfer (OT).
+In libOTe's regular-noise Silent OT, the sender alone generates $202$
+million random OTs per second on one core in batches of $2^{18}$.
+Running both parties on one core, we generate $2^{20}$ OTs in
+$14.54$\,ms, achieving
+$5.79\times$ the throughput of the fastest Block--Accumulate configuration
+we tested. Both timings exclude setup, base-correlation generation and
+network transport. With the forward encoder, our Brakedown-style
+polynomial commitment scheme commits to $512$\,MiB and opens once in
+$268$\,ms on one core at a 100-bit testing target.
+Replacing Ligerito with this scheme in Flock increases prover throughput
+by a factor of $1.74$--$2.49$ at the cost of larger proofs and slower
+verification.\footnote{AI tools were used extensively in this work.}
 \end{abstract}

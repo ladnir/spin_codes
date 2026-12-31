@@ -109,10 +109,20 @@ same independent distributions in both cases.
 
 \subsection{Recursive Inner and Transpose}
 
-The inner processes the serialized vector in $R$ steps of $t$ bits.
-Step inputs $X_i$, outputs $Y_i$, and states $Q_i$ are column vectors.
-For fixed maps $A:\F_2^s\to\F_2^t$ and
-$C:\F_2^t\to\F_2^s$, set
+Random SPIN (Section~\ref{sec:spin-intuition}) remembers the last $m$
+output bits and evaluates a separate random linear form on them for
+each new bit. Scalable and Turbo SPIN also use a state to carry the
+effect of an input change into later outputs. They share the cost of
+one state update across $64$ output bits while carrying just $22$ bits
+of state from one step to the next.
+
+In general, step $i$ reads the next $t$ bits $X_i$ of the permuted
+word and the $s$-bit state $Q_i$ left by earlier steps. The fixed map
+$A$ expands the state into a $t$-bit mask, which we XOR with $X_i$
+to produce the codeword bits $Y_i$. At the same time, the fixed map
+$C$ compresses $X_i$ into $s$ bits of feedback. We combine this
+feedback with the old state mixed by $M_i$. Writing $X_i$, $Y_i$
+and $Q_i$ as column vectors, we obtain
 \begin{equation}
  Q_0:=0,\qquad
  Y_i:=X_i+A Q_i,\qquad
@@ -120,12 +130,38 @@ $C:\F_2^t\to\F_2^s$, set
  \quad(0\le i<R).
  \label{eq:structured-inner}
 \end{equation}
-The state continues across region boundaries; $Q_R$ is discarded.
-The recurrence allows any specified distribution for the $M_i$ and any
-fixed pair $A,C$. The two main instantiations use $C=A^\top$ and
-independent uniform invertible $M_i$. Their choices of $A$ are given
-with their distance claims.
+The state continues across region boundaries. We discard $Q_R$.
+Both constructions use $C=A^\top$. At setup we sample the $M_i$
+independently and uniformly from $\mathrm{GL}(22,2)$ and reuse them
+for every message.
 
+\paragraph{How a Change Spreads.}
+Consider an inner input with a single one in step $i$. The state
+entering that step is zero, so $Y_i=X_i$. Every column of $C$ is
+nonzero, so $Q_{i+1}=CX_i\ne0$. All later inputs are zero, and each
+invertible $M_j$ keeps the state nonzero. Our choice of $A$ maps
+every nonzero state to a mask of weight at least $16$
+(Appendix~\ref{app:shared-inner-map}). Thus every subsequent step
+emits at least $16$ ones.
+
+Further nonzero inputs can cancel the mixed state and stop this
+spreading. Recall that in Random SPIN a nonzero state makes the next
+output bit uniform. Here it makes the mixed state uniform over all
+nonzero states. Indeed, for a fixed input, $Q_i$ depends only on the
+earlier mixers. Given $Q_i\ne0$, the independent $M_i$ therefore maps
+it to each nonzero state with probability $1/(2^{22}-1)$. This bounds
+the probability that $M_iQ_i$ cancels $CX_i$.
+
+\paragraph{Cost per Step.}
+With $s$ and $t$ fixed, even dense matrix products take constant work
+per step and hence linear work in $N$. The constant matters. At
+$K=2^{20}$, Turbo SPIN runs $N/64=32{,}768$ steps per encoding.
+We implement $A$ and $C$ as fixed XOR circuits, leaving only the
+$22\times22$ matrix $M_i$ to vary from step to step. Since $CX_i$
+depends only on the incoming bits, we can compute the next state
+without waiting for $Y_i$.
+
+\paragraph{Reverse Scan.}
 For the forward map $I(X)=Y$, the transpose takes a new input $U$
 and returns $V=I^\top(U)$, so $\langle Y,U\rangle=\langle X,V\rangle$.
 It processes the groups $U_i\in\F_2^t$ in reverse order.
@@ -135,7 +171,9 @@ Starting from $r_R=0\in\F_2^s$, it emits
  r_i=A^\top U_i+M_i^\top r_{i+1}.
  \label{eq:structured-inner-transpose}
 \end{equation}
-The feedback computations consume the raw input, not the emitted output.
+Since $C=A^\top$ in both constructions, the reverse scan reuses the
+forward scan's expansion and feedback circuits with $M_i^\top$ in
+place of $M_i$.
 
 \begin{lemma}[Inner bijectivity]
 \label{lem:structured-inner-bijective}

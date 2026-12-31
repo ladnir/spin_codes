@@ -52,12 +52,13 @@ $b$. Summing the probability $2^{-B}$ over these pairs gives
 \end{proof}
 
 The BA independent-block ensemble has a closed global input--output
-enumerator. Let $E^{\mathrm{BA}}_{a,b}$ count total input weight
+enumerator. Write $\boldsymbol G$ for the $M$ independent copies of
+$G_B$. Let $E^{\mathrm{BA}}_{a,b}$ count total input weight
 $a$ and total outer-output weight $b$ across $M$ blocks. Specializing the BA
 formula~\cite{KolesnikovEtAl2026BA} to local dimensions
 $K_B\times B$ gives
 \begin{equation}
-  \E[E^{\mathrm{BA}}_{a,b}]
+  \E_{\boldsymbol G}[E^{\mathrm{BA}}_{a,b}]
   =
   \sum_{q=0}^{M}
   2^{-Bq}\binom{M}{q}\binom{Bq}{b}
@@ -77,7 +78,8 @@ but samples uniform injections rather than unconditioned matrices.
 \subsubsection{Uniform Injections}
 Fix a rational rate $R\in(0,1)$ and a block length $B$ with $RB$ integral.
 For $M$ block positions, let $N:=MB$ and sample independent uniform linear
-injections $C_i:\F_2^{RB}\to\F_2^B$. Let $A_{N,w}^{\mathrm{out}}$ count
+injections $C_i:\F_2^{RB}\to\F_2^B$. Write $\boldsymbol C=(C_1,\ldots,C_M)$.
+Let $A_{N,w}^{\mathrm{out}}$ count
 nonzero messages whose blockwise image has weight $w$.
 
 For one local injection, define
@@ -90,7 +92,7 @@ For one local injection, define
 Every nonzero input has a uniform nonzero image, so independence across block
 positions gives
 \begin{equation}
-  \E\!\left[
+  \E_{\boldsymbol C}\!\left[
     1+\sum_{w=1}^{N}A_{N,w}^{\mathrm{out}}z^w
   \right]
   =(1+G_{B,R}(z))^M.

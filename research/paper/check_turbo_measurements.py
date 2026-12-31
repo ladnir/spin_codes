@@ -284,9 +284,12 @@ def check_application_claims():
         ratios.append(f"${ratio:.2f}")
         for text in (apps, appendix):
             assert ratios[-1] + r"\times$" in text
+    ratio_range = ratios[1] + "$--" + ratios[0]
     for file in ("abstract.tex", "introduction.tex"):
         text = prose(file)
-        assert ratios[1] + "$--" + ratios[0] + r"\times$" in text
+        assert any(form in text for form in (
+            ratio_range + r"\times$", "by a factor of " + ratio_range + "$"
+        )), file
         assert f"${square['total_ms']:.0f}" + r"$\,ms" in text
 
     large = spin["flock"]["16"]

@@ -2,10 +2,9 @@
 \label{app:turbo-proof}
 
 This appendix explains the distance bound in Theorem~\ref{thm:turbo-spin}.
-The bounds average over independently
-sampled outer column maps, packet and regional permutations, and state
-updates. They concern the ideal setup distribution, rather than the
-distance of a particular seeded implementation.
+Write $\theta$ for the full setup, consisting of independently sampled
+outer column maps, packet and regional permutations, and state updates.
+The probability bound averages over this ideal setup distribution.
 
 \paragraph{Outer code and expected measure.}
 Represent $\F_{16}$ in the polynomial basis with modulus
@@ -29,7 +28,11 @@ coefficients send one fixed nonzero vector to the same image, their
 difference gives a nonzero field multiplication with zero adjoint image,
 which is impossible. Let $C_v$ be the expected number of nonzero group
 messages yielding $v$ active four-bit packets before the group shuffle.
-Then
+Each packet has one zero value and $15$ nonzero values, so $1+15z$
+counts its choices by activity. Multiplying over the eight packets
+and removing the all-zero choice gives the enumerator $P(z)$ for a
+nonzero column. Dividing by $Q-1$ makes each coefficient the probability
+of the corresponding packet count. Thus
 \begin{equation}
   P(z):=(1+15z)^8-1,\qquad
   \sum_{v=5}^{64}C_vz^v
@@ -52,7 +55,7 @@ Section~\ref{sec:turbo-spin} is not formalized here.
 \paragraph{One and two active groups.}
 For a nonempty set $S\subseteq[L]$, let $Z_S$ count messages with
 nonzero groups exactly $S$ and output weight at most $H$. Call $q=|S|$
-the occupation. For $q=1,2$ we bound $\Pr[Z_S\ge1]$ by $\E[Z_S]$.
+the occupation. For $q=1,2$ we bound $\Prob_\theta[Z_S\ge1]$ by $\E_\theta[Z_S]$.
 Write $W_v$ for an upper bound on the
 conditional output-weight event for one group with $v$ active packets,
 averaged over its support, labels, route, and inner updates. Likewise,
@@ -88,18 +91,19 @@ $\beta_{\rm RS16}^q$ for the groups in $S$.
 
 In each region, call the $q$ slots assigned to groups in $S$ selected,
 even when their packets are zero. Condition on the vector $D$ of selected
-slot counts in every step. Under the uniform reference law, selected
-slots carry independent uniform four-bit values and all other slots
-carry zeros. Write $Y$ for the resulting inner output. For $0<z\le1$,
-the pointwise comparison and the weight cutoff give
+slot counts in every step. For the reference input $U$, keep the same
+random slot selection and fill the selected slots with independent
+uniform four-bit values. Set all other slots to zero. The inner encoder
+$I$ is independent of $U$ and $D$. For $0<z\le1$, the pointwise
+comparison and the weight cutoff give
 \[
- \E[Z_S\mid D]\le
- A_D:=\beta_{\rm RS16}^q z^{-H}\E_{\rm ref}[z^{\wt(Y)}\mid D].
+ \E_\theta[Z_S\mid D]\le
+ A_D:=\beta_{\rm RS16}^q z^{-H}\E_{U,I}[z^{\wt(I(U))}\mid D].
 \]
 We cap the conditional probability before averaging over $D$. For
 $0<\alpha\le1$,
 \[
- \Pr[Z_S\ge1\mid D]\le\min(1,A_D)\le A_D^\alpha.
+ \Prob_\theta[Z_S\ge1\mid D]\le\min(1,A_D)\le A_D^\alpha.
 \]
 We then average over $D$ and sum over $S$. In particular, the number
 of active sets stays outside the fractional power.
@@ -129,7 +133,7 @@ Thus its averaged transfer bound is
 $R_q=c_q^{-1}[x^q]P_\alpha(x)^n$. Independent regional shuffles and
 continuous state propagation give
 \[
- \sum_{|S|=q}\Pr[Z_S\ge1]\le
+ \sum_{|S|=q}\Prob_\theta[Z_S\ge1]\le
  c_q(\beta_{\rm RS16}^q z^{-H})^\alpha e_0^\top R_q^{64}\1_{11}.
 \]
 We extract coefficients by truncated repeated squaring for

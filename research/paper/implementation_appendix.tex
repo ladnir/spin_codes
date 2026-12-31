@@ -23,8 +23,9 @@ benchmark protocol are documented in the repository\repositorycite.
 
 \paragraph{Setup and Memory.}
 We time construction of the code object
-separately from repeated calls. Full setup derives the route, the GL$(22)$ inner updates and the outer
-column scalars from two $64$-bit seeds. At $K=2^{16}$, $2^{18}$ and $2^{20}$
+separately from repeated calls. Full setup derives the route, the inner
+state maps in $\mathrm{GL}(22,2)$ and the outer column scalars from two
+$64$-bit seeds. At $K=2^{16}$, $2^{18}$ and $2^{20}$
 it takes $0.93$, $3.6$ and $15.5$\,ms and occupies $1.16$, $4.64$ and
 $18.56$\,MiB. The transposed workspace occupies $2.0$, $8.1$ and
 $34$\,MiB. With separate output, the input and output buffers
